@@ -268,6 +268,26 @@ async function exercise(){
     assert.equal(proof.scope,'script');assert.equal(proof.counts.style,1);
     assert.equal(proof.counts.peer,3);assert.equal(proof.characters[0].artist,'汪士慎');
     assert.ok(proof.characters.every(c=>c.script==='行书'));$('close').click();
+    set('script','行书');input('一鹤凌云舞');await ready();
+    const width=i=>parseFloat($('hits').children[i].style.width);
+    const lastTransform=()=>$('inkLayer').children[4].getAttribute('transform');
+    const lastScale=()=>Number(lastTransform().match(/scale\(([\d.]+)/)[1]);
+    const original=width(4),auto=lastScale();
+    assert.ok(original>=width(1)*.84&&original<width(3));
+    $('export').click();q('.buttonRow button').click();
+    await until(()=>downloads.length===1,'自动适配后的整幅 SVG');
+    const {metadata,paths}=await checkSVG(downloads.shift(),5);
+    const last=metadata.characters[4];
+    assert.equal(last.kind,'style');
+    assert.ok(Math.abs(last.placed[2]/metadata.width*100-original)<.001);
+    assert.equal(paths[4].getAttribute('transform'),lastTransform());
+    $('close').click();
+    $('hits').children[4].click();set('size',80,'input');await ready();
+    // Hit targets include padding on narrow glyphs. Measure the ink itself.
+    assert.ok(Math.abs(lastScale()/auto-.8)<.001);
+    $('unlock').click();await ready();assert.equal(lastScale(),auto);assert.equal(width(4),original);
+    $('back').click();$('clearFilters').click();await ready();
+    console.log('通过 · 同列自动适配、手动缩放与恢复、SVG 字身和选框一致');
   }
   if(full){
     $('useStyles').click();await ready();

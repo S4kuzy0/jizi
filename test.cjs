@@ -503,6 +503,65 @@ test('交错笔画在原坐标中不重复，点击交叠区命中所属的字�
     }
   }
 });
+test('窄而轻的字按同列墨迹等比放大，长竖不影响字身判断，保留原字和字距',()=>{
+  const settings={book:'luoshen',useStyles:true};
+  const q=plan('一鹤凌云舞',settings),sparse=plan('一鹤凌云舞',{book:'luoshen'});
+  assert.equal(q.stats.style,1);
+  const l=J.layout(q),[one,crane,rise,cloud,dance]=l.items;
+  assert.equal(dance.t.kind,'style');
+  assert.equal(dance.g.book.script,'行书');
+  const ink=p=>p.w*p.h*p.g.m[4]*p.opacity/100;
+  assert.ok(dance.w>=crane.w*.84,'长竖下的舞字主体过窄 '+dance.w);
+  assert.ok(dance.w<cloud.w&&dance.h<rise.h*1.45);
+  assert.ok(ink(dance)>=ink(cloud)&&ink(dance)<ink(crane));
+  assert.ok(one.h<crane.h*.2&&one.w<crane.w);
+  checkPlacement(l);
+  const before=J.layout(sparse);
+  for(const p of [one,crane,rise,cloud]){
+    const r=before.items[p.t.index];
+    assert.equal(p.g,r.g);tiny(p.w,r.w);tiny(p.h,r.h);tiny(p.y,r.y);
+    tiny(p.x-l.axes[0],r.x-before.axes[0]);
+  }
+  const pair=J.layout(plan('一鶴凌雲舞',settings));
+  tiny(pair.items[4].w,dance.w);
+  const follow=J.layout(plan('一鹤凌云舞，舞龙。',settings),{tracking:-17,gutter:100});
+  checkPlacement(follow);
+  const edits={4:{id:dance.g.id,size:.8,x:9,y:4}};
+  const manual=J.layout(plan('一鹤凌云舞',settings,edits),{},edits);
+  tiny(manual.items[4].w,dance.w*.8);
+  tiny(manual.items[4].h,dance.h*.8);
+  for(const [i,p] of manual.items.slice(0,4).entries())tiny(p.w,l.items[i].w);
+  checkPlacement(manual);
+  const actual=J.evidence(q,l).characters[4];
+  assert.equal(actual.reference,dance.g.id);
+  assert.ok(Math.abs(actual.placed[2]-dance.w)<.001);
+});
+
+test('自动适配区分细长收笔与完整字身，窄列可参考全篇，手调不会带动其他字',()=>{
+  const p=plan('一鹤凌云舞',{script:'行书',useStyles:true});
+  const {main,tokens}=p,last=tokens[4];
+  assert.equal(last.kind,'style');
+  const size=(columns,edits)=>J.layout({columns,main},{},edits).items.at(-1).w;
+  const control=m=>({...last,g:{...last.g,m}});
+  const whole=size([tokens]),solo=size([[last]]);
+  assert.ok(whole>solo*1.24&&whole<=solo*1.35);
+  tiny(size([tokens.slice(0,4),[last]]),whole);
+  tiny(size([tokens],{1:{size:1.6},2:{size:.6}}),whole);
+  const dense=last.g.m.slice(),upright=last.g.m.slice();
+  dense[4]*=2;
+  for(let i=5;i<upright.length;i+=2){upright[i]=0;upright[i+1]=100}
+  for(const m of [dense,upright]){
+    const glyph=control(m);
+    tiny(size([[...tokens.slice(0,4),glyph]]),size([[glyph]]));
+  }
+  const all=plan('舞龙舞凤',{book:'wang'});
+  const dict=J.layout(all).items[0];
+  assert.ok(dict.w>J.layout({main:all.main,columns:[[all.tokens[0]]]}).items[0].w*1.2);
+  const regular=plan('一鹤舞',{book:'chibi'});
+  const real=J.layout(regular).items.at(-1);
+  tiny(real.w,J.layout({main:regular.main,columns:[[regular.tokens.at(-1)]]}).items[0].w);
+});
+
 test('随机字句与极限滑杆，检查字形不拉伸、不叠压、不出纸',()=>{
   let seed=53;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);

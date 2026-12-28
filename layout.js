@@ -23,8 +23,44 @@
       }
     }
     const adjust=clamp(Number(edit.size)||1,.58,1.65);
-    const w=(g?g.w*k:74)*adjust,h=(g?g.h*k:74)*adjust;
+    const w=g?g.w*k:74,h=g?g.h*k:74;
     return {t,g,k,w,h,adjust,opacity,lighten,moveX:bound(edit.x,-36,36),moveY:bound(edit.y,-36,36)};
+  }
+  // Compare natural sizes, before the user scales a glyph. When completing a
+  // manuscript, dictionary fillers must not change the manuscript's reference.
+  const inkArea=p=>p.w*p.h*p.g.m[4]/100*p.opacity;
+  const hasBody=p=>p.g&&Math.min(p.w,p.h)>=Math.max(p.w,p.h)*.45;
+  function guide(line,source){
+    const refs=line.filter(p=>hasBody(p)&&(!source.real||p.g.real));
+    if(!refs.length)return null;
+    const median=measure=>refs.map(measure).sort((a,b)=>a-b)[Math.floor(refs.length/2)];
+    return {count:refs.length,width:median(p=>p.w),span:median(p=>Math.max(p.w,p.h)),
+      ink:Math.sqrt(median(inkArea)*source.mass)};
+  }
+  function bodyHeight(p){
+    // Each of the nine strips in the ink profile gives the first and last
+    // ink as percentages. Discard tips confined to just one or two strips.
+    const top=[],bottom=[],m=p.g.m;
+    for(let i=0;i<9;i++){
+      top.push(m[5+2*i]);bottom.push(m[6+2*i]);
+    }
+    const start=top.sort((a,b)=>a-b)[2],end=bottom.sort((a,b)=>b-a)[2];
+    return p.h*Math.max(0,end-start)/100;
+  }
+  function fitBody(p,ref){
+    if(!ref||!hasBody(p))return;
+    const ink=ref.ink/inkArea(p),width=ref.width/p.w;
+    if(ink<=1||width<=1)return;
+    // An isolated glyph must be both small and light. Allow natural variation
+    // near the median. Limit the full height even when the body has a long tail.
+    const room=Math.min(width,ref.span/Math.max(1,bodyHeight(p)));
+    // Room is linear. Convert the area ratio to a length before taking
+    // their geometric mean. The caps preserve headroom for natural variation.
+    const factor=Math.min(.95*room,.95*ink,Math.sqrt(room*Math.sqrt(ink)),
+      1.45*ref.span/p.h,1.35);
+    if(factor>1.07){
+      p.k*=factor;p.w*=factor;p.h*=factor;
+    }
   }
   // A run has a single transform. With no edits each pair of source points
   // keeps precisely its original vector, including shifts off the column axis.
@@ -76,11 +112,15 @@
     const thin=Math.max(0,1-Math.min(a.h,b.h)/58);
     return clamp(20+density+thin*9-.52*closest,9,34);
   }
-  function columnLayout(col,tracking,edits,main){
+  function columnLayout(col,tracking,ref){
     const runs=[];
-    for(const [index,t] of col.entries()){
-      if(!t.linked||!runs.length)runs.push([]);
-      runs.at(-1).push(dimensions(t,edits,main,t.linked||col[index+1]?.linked));
+    for(const p of col){
+      if(!p.t.linked||!runs.length)runs.push([]);
+      runs.at(-1).push(p);
+    }
+    for(const run of runs){
+      if(run.length===1)fitBody(run[0],ref);
+      for(const p of run){p.w*=p.adjust;p.h*=p.adjust}
     }
     const placed=[];let prev,base=0;
     for(const run of runs){
@@ -105,7 +145,15 @@
     const tracking=bound(Number(settings.tracking),-17,40);
     const gutter=clamp(Number(settings.gutter)||134,100,200);
     const margin=clamp(Number(settings.margin)||73,35,140);
-    const columns=plan.columns.map(col=>columnLayout(col,tracking,edits,plan.main));
+    const lines=plan.columns.map(col=>col.map((t,i)=>
+      dimensions(t,edits,plan.main,t.linked||col[i+1]?.linked)));
+    const source=plan.supplement&&!plan.tokens.some(t=>t.g?.real)?plan.supplement:plan.main;
+    const sheet=lines.length>1?guide(lines.flat(),source):null;
+    const columns=lines.map(col=>{
+      const local=guide(col,source);
+      const ref=local?.count>=3?local:sheet||local;
+      return columnLayout(col,tracking,ref);
+    });
     if(!columns.length)return {w:530,h:565,items:[],axes:[],columns:[]};
     let axis=0,left=0,maxHeight=0,prev;
     for(const c of columns){
