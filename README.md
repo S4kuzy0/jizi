@@ -2,24 +2,24 @@
 
 输入一句话，从古代字帖里找出原字，按原行的笔势和字距排成一幅竖写作品。下载一个 HTML 文件，用浏览器打开就能离线使用。
 
-**[下载完整版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi.html)**　·　[纯原帖版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-works.html)　·　[48 张示例与出处](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-samples.zip)　·　[使用指南](GUIDE.md)
+**[下载完整版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi.html)**　·　[纯原帖版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-works.html)　·　[SVG、PNG 示例与出处](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-samples.zip)　·　[使用指南](GUIDE.md)
 
 | 选哪个版本 | 包含内容 | 下载大小 |
 | --- | --- | ---: |
 | [完整版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi.html) | 103 件原帖、15 款字库、1,281 条例句，可选同体字库补缺 | 约 198 MiB |
 | [纯原帖版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-works.html) | 103 件原帖、1,057 条例句，只取可回看原帖的字 | 约 90 MiB |
 
-两个版本都能导入自己的字帖、逐字换形、导出纸本或透明 PNG。无需登录，文字和导入的图版在本机处理。
+两个版本都能导入自己的字帖、逐字换形，默认用矢量字排版。可导出整幅或单字 SVG、纸本或透明 PNG。无需登录，文字和导入的图版在本机处理。
 
 ![集字界面。右起四列排出王维《山居秋暝》前四句，主帖是赵孟頫《自书诗帖》](docs/preview.png)
 
-上图的 20 个字里，13 个出自赵孟頫《自书诗帖》，5 个来自他的其他行书。「新」「泉」取自米芾《蜀素帖》。[查看这幅作品的逐字出处](docs/wangwei.json) · [查看图版署名](图版署名.md)
+上图的 20 个字里，13 个出自赵孟頫《自书诗帖》，5 个来自他的其他行书。「新」「泉」取自米芾《蜀素帖》。[打开这幅作品的 SVG](docs/wangwei.svg) · [查看逐字出处](docs/wangwei.json) · [查看图版署名](图版署名.md)
 
 ## 试写一首诗
 
 1. 把下载的 HTML 保存到本地，用新版 Chrome 或 Edge 打开。在「题字」粘贴下文，也可以在「试一例」里搜「山居秋暝」。
 2. 默认按标点分列，从右向左排。想指定主帖，展开「取帖」，搜索「赵孟頫」「蜀素帖」或一个字。书家、书体都能单独选。
-3. 点纸上的字看原行、换写法或调大小和位置。「导出作品」可保存 PNG 和逐字出处 JSON。
+3. 点纸上的字看原行、换写法或调大小和位置。点「单字 SVG」保存一种写法，「导出作品」可保存整幅 SVG、PNG 和逐字出处 JSON。
 
 ```text
 空山新雨后，天气晚来秋。
@@ -48,6 +48,19 @@
 
 整页字帖需要填写释文。程序会根据墨迹分字，连笔处可以手动改框。选择「加入书架」后即可搜帖取字。**更换浏览器、移动 HTML 或清理浏览数据前，请在「我的字帖」导出备份。** [校字和批量导入步骤](GUIDE.md#导入自己的字帖)
 
+## 矢量字
+
+「章法」里的「矢量字」默认开启。放大到 600% 仍由轮廓曲线绘制。取消勾选可对照原字图，手选写法和字距都会保留。纸面上的墨迹可导出为透明 SVG，按列分组，每字一条路径，能在矢量编辑器中单独选中和缩放。
+
+也可以直接下载单字文件。解压后打开 `字形索引.csv`，按字、书体或书家筛选，用「相对路径」找到对应写法。
+
+| 单字 SVG | 字例数 | 下载大小 |
+| --- | ---: | ---: |
+| [原帖字包](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-svg-works.zip) | 16,308 | 约 50 MiB |
+| [字库字包](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-svg-styles.zip) | 104,145 | 约 335 MiB |
+
+字例数包含同字的不同写法。SVG 保存字形轮廓，不需要安装字体。描摹会简化墨色变化，低清图版缺失的笔画无法恢复。需要核对笔锋、飞白时，点字查看原行。[矢量导出与字包说明](GUIDE.md#矢量字和单字下载)
+
 ## 从源码构建
 
 使用 Node.js 24。在仓库根目录运行以下命令，生成 `集字.html`。仓库已包含处理好的图版和索引，构建与核心测试无需安装依赖。
@@ -56,6 +69,8 @@
 node build.cjs
 node --test test.cjs
 ```
+
+需要批量生成两份 SVG 字包时运行 `node tools/svg-pack.cjs 字包`，目标目录须为新目录。
 
 只构建纯原帖版用 `node build.cjs --works`。运行页面测试与生成样例需要先安装锁定的开发依赖。
 
@@ -69,6 +84,6 @@ node tools/sample.cjs
 
 ## 素材与署名
 
-原帖取自国立故宫博物院（台北）开放图版和维基共享资源。字图经裁切、分字、去底、等比缩放和重排。PNG 内嵌出处信息，发布作品时建议同时保留可读的图版署名。
+原帖取自国立故宫博物院（台北）开放图版和维基共享资源。字图经裁切、分字、去底、等比缩放和重排，矢量版另按墨迹描摹轮廓。PNG 和 SVG 内嵌出处信息，发布作品时建议同时保留可读的图版署名。
 
 15 款字库沿用上游风格标签，逐张字图的权属未独立核实。原创代码暂未另行指定开源许可。详见[第三方素材与许可](THIRD_PARTY.md)和[图版署名清单](图版署名.md)。

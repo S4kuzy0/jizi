@@ -13,7 +13,7 @@ function reader(){
 }
 function bundle(opts={}){
   const data=library(opts.styles!==false);
-  const script=['compose.js','catalog.js','examples.js','layout.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','page.js'].map(read).join('\n');
+  const script=['compose.js','catalog.js','examples.js','layout.js','vector.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','page.js'].map(read).join('\n');
   new Function(script);
   if(/<\/script/i.test(script))throw Error('脚本标签不应提前结束');
   const encode=txt=>txt.replaceAll('<','\\u003c').replaceAll('>','\\u003e');

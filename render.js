@@ -21,8 +21,8 @@
     }
     return c;
   }
-  function renderer({create,load}){
-    const cache=new Map();
+  function renderer({create,load,Path=globalThis.Path2D}){
+    const cache=new Map(),tracings=new Map();
     let fibre;
     // A binary dictionary scan has a much harder edge than brushed ink.
     // Only tone the outermost pixels of those supplements. Never process
@@ -51,6 +51,50 @@
         if(cache.size>260)cache.delete(cache.keys().next().value);
       }
       return cache.get(key);
+    }
+    // Always trace unmodified alpha. Reusing the display image after edge
+    // toning would give the same glyph a different outline in another work.
+    async function trace(g){
+      const im=await image(g);
+      // A user may select an entire high-resolution page as a single glyph.
+      // Bound the temporary field, and return to the original coordinate grid.
+      const k=Math.min(1,Math.sqrt(1500000/(g.w*g.h)));
+      const w=Math.max(1,Math.round(k*g.w)),h=Math.max(1,Math.round(k*g.h));
+      const cv=create(w,h),ctx=cv.getContext('2d');
+      ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,w,h);
+      const rgba=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
+      for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
+      return J.traceInk(alpha,w,h,g.w,g.h);
+    }
+    function outline(g){
+      if(!tracings.has(g)){
+        const task=trace(g).catch(e=>{tracings.delete(g);throw e});
+        tracings.set(g,task);
+        if(tracings.size>1600)tracings.delete(tracings.keys().next().value);
+      }
+      return tracings.get(g);
+    }
+    async function outlines(layout,stale){
+      const paths=new Map(),glyphs=[...new Set(layout.items.map(p=>p.g).filter(Boolean))];
+      let frame=Date.now();
+      // Decode ordinary glyphs together. Bound each batch by pixel count so
+      // high-resolution personal scans do not occupy every decoder at once.
+      for(let i=0;i<glyphs.length;){
+        if(stale&&stale())return null;
+        const batch=[];
+        let pixels=0;
+        while(i<glyphs.length&&batch.length<20&&pixels<550000){
+          const g=glyphs[i++];
+          pixels+=g.w*g.h;batch.push(g);
+        }
+        const inks=await Promise.all(batch.map(outline));
+        batch.forEach((g,j)=>paths.set(g.id,inks[j]));
+        if(i<glyphs.length&&Date.now()-frame>24){
+          await new Promise(resolve=>setTimeout(resolve,0));
+          frame=Date.now();
+        }
+      }
+      return paths;
     }
     function paper(ctx,w,h,type){
       const base=papers[type];
@@ -82,13 +126,26 @@
         ctx.restore();
       }
       const art=new Map();
-      for(const {g,lighten} of items)if(g&&!art.has(g.id))art.set(g.id,image(g,lighten));
-      await Promise.all(art.values());
+      if(!opts.paperOnly){
+        if(opts.vector){
+          const paths=await outlines(layout);
+          for(const [id,ink] of paths)art.set(id,{path:new Path(ink.d),opacity:ink.opacity});
+        }else{
+          for(const {g,lighten} of items)if(g&&!art.has(g.id))art.set(g.id,image(g,lighten));
+          await Promise.all(art.values());
+        }
+      }
       for(const p of items){
         const {g,x,y,w:pw,h:ph}=p;
         if(g){
+          if(opts.paperOnly)continue;
           ctx.globalAlpha=p.opacity??1;
-          ctx.drawImage(await art.get(g.id),x,y,pw,ph);
+          if(opts.vector){
+            const ink=art.get(g.id);
+            ctx.save();ctx.translate(x,y);ctx.scale(pw/g.w,ph/g.h);
+            ctx.fillStyle='#24201b';ctx.globalAlpha*=ink.opacity;
+            ctx.fill(ink.path,'evenodd');ctx.restore();
+          }else ctx.drawImage(await art.get(g.id),x,y,pw,ph);
           ctx.globalAlpha=1;
         }
         else if(opts.proof){
@@ -102,7 +159,7 @@
       }
       return canvas;
     }
-    return {draw,image,clear:()=>cache.clear()};
+    return {draw,image,outline,outlines,clear(){cache.clear();tracings.clear()}};
   }
   function attribution(plan){
     const used=[...new Set(plan.tokens.filter(t=>t.g).map(t=>t.g.book))];

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
-const {createCanvas,Image,loadImage}=require('@napi-rs/canvas');
+const {createCanvas,Image,loadImage,Path2D}=require('@napi-rs/canvas');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const html=readFileSync(process.argv[2]||join(__dirname,'..','集字.html'),'utf8');
 const marker='id="catalog">',start=html.indexOf(marker)+marker.length;
@@ -57,7 +57,7 @@ function canvas(el){
   }
   return el._native;
 }
-w.Image=Image;w.structuredClone=structuredClone;
+w.Image=Image;w.Path2D=Path2D;w.structuredClone=structuredClone;
 w.HTMLCanvasElement.prototype.toDataURL=function(type,quality){return canvas(this).toDataURL(type,quality)};
 w.HTMLCanvasElement.prototype.getContext=function(){return canvas(this).getContext('2d')};
 w.HTMLCanvasElement.prototype.toBlob=function(cb){cb(new w.Blob([canvas(this).toBuffer('image/png')],{type:'image/png'}))};
@@ -74,6 +74,34 @@ $('catalog').textContent=html.slice(start,end);
 w.eval(code);
 
 
+async function checkSVG(dl,count){
+  assert.ok(dl.name.endsWith('.svg')&&dl.blob.type.startsWith('image/svg+xml'));
+  const text=await dl.blob.text();
+  const doc=new w.DOMParser().parseFromString(text,'image/svg+xml');
+  assert.equal(doc.documentElement.localName,'svg');
+  assert.ok(!doc.querySelector('parsererror,script,image,use,text,foreignObject,rect'));
+  assert.ok(!text.includes('data:image'));
+  const paths=[...doc.querySelectorAll('path')];
+  assert.equal(paths.length,count);
+  for(const p of paths){
+    const path=p.getAttribute('d');
+    assert.match(path,/^M[0-9 .MLQZ]+Z$/);
+    assert.ok(path.includes('Q')&&!/NaN|Infinity/.test(path));
+    assert.equal(p.getAttribute('fill-rule'),'evenodd');
+    assert.ok(+p.getAttribute('opacity')>0&&+p.getAttribute('opacity')<=1);
+  }
+  return {paths,doc,metadata:JSON.parse(doc.querySelector('metadata').textContent)};
+}
+async function checkSingle(){
+  $('hits').firstElementChild.click();assert.ok(!$('saveGlyph').hidden);
+  const n=downloads.length;
+  $('saveGlyph').click();await until(()=>downloads.length===n+1,'单字 SVG');
+  const {paths,metadata}=await checkSVG(downloads.pop(),1);
+  assert.ok(metadata.reference&&metadata.credit.includes('矢量描摹'));
+  assert.equal(paths[0].getAttribute('d'),q('#inkLayer path').getAttribute('d'));
+  $('back').click();
+  return metadata;
+}
 async function manuscript(){
   await ready();
   if(!$('restoreText').hidden){$('restoreText').click();await ready()}
@@ -118,6 +146,8 @@ async function manuscript(){
   action('试写');await ready();
   assert.equal($('selection').dataset.key,first);assert.equal($('artist').textContent,'试写人');
   assert.match($('coverage').textContent,/8 \/ 8/);
+  assert.equal($('inkLayer').children.length,8);
+  assert.equal((await checkSingle()).artist,'试写人');
   $('restoreText').click();await ready();assert.equal($('text').value,initial);
   $('samples').click();set('exampleSearch','自录 试写人','input');
   assert.equal(d.querySelectorAll('.exampleRow').length,1);
@@ -189,6 +219,20 @@ async function exercise(){
   assert.equal($('count').textContent,'16 字');
   assert.match($('coverage').textContent,/16 \/ 16/);
   assert.equal($('hits').children.length,16);
+  assert.ok($('vector').checked);
+  assert.equal($('inkLayer').children.length,16);
+  assert.ok((await checkSingle()).artist==='赵孟頫');
+  const live=q('#inkLayer path'),baseWidth=$('view').width;
+  for(let i=0;i<9;i++)$('more').click();
+  assert.equal($('zoom').textContent,'600%');
+  assert.equal(live,q('#inkLayer path'),'放大时保持原始矢量路径');
+  $('vector').click();await ready();
+  assert.ok(!$('inkLayer').children.length&&$('view').width>baseWidth);
+  $('fit').click();await tick(120);await ready();
+  assert.equal($('view').width,baseWidth);
+  $('reset').click();await ready();
+  assert.ok($('vector').checked&&$('inkLayer').children.length===16);
+  console.log('通过 · 默认矢量、单字 SVG、放大到 600%、原图对照和复位');
   assert.equal(hitsInList().length,14+entries.length+(full?15:0));
   assert.equal($('bodyStyle').textContent,'行楷');
   assert.equal($('artist').textContent,'赵孟頫');
@@ -216,6 +260,7 @@ async function exercise(){
     assert.match($('note').textContent,/同体字库补入 1 字/);
     $('hits').children[10].click();assert.match($('which').textContent,/同体字库补字/);
     assert.match($('origin').textContent,/行书 · 字库/);$('back').click();
+    assert.ok($('inkLayer').children.length>0);
     $('export').click();assert.match($('dcontent').textContent,/行书字库，未核定原帖/);
     const saveEvidence=[...d.querySelectorAll('.buttonRow button')].at(-1);
     saveEvidence.click();await until(()=>downloads.length===1,'补字清单');
@@ -456,9 +501,12 @@ async function exercise(){
   input('江茶');await ready();selectBook('chibi');await ready();
   $('export').click();
   const partial=[...d.querySelectorAll('.buttonRow button')];
-  assert.equal(partial.length,3);
-  partial[1].click();await until(()=>downloads.length===1,'部分缺字透明图');
-  partial[2].click();await until(()=>downloads.length===2,'部分缺字清单');
+  assert.equal(partial.length,4);
+  partial[0].click();await until(()=>downloads.length===1,'部分缺字 SVG');
+  const part=await checkSVG(downloads.shift(),1);
+  assert.equal(part.metadata.characters[1].source,'缺字');
+  partial[2].click();await until(()=>downloads.length===1,'部分缺字透明图');
+  partial[3].click();await until(()=>downloads.length===2,'部分缺字清单');
   const [png,listing]=downloads.splice(0);
   const parsed=JSON.parse(await listing.blob.text());
   assert.equal(parsed.script,'行楷');
@@ -480,14 +528,25 @@ async function exercise(){
   const before=canvas($('view'));
   $('export').click();
   const buttons=[...d.querySelectorAll('.buttonRow button')];
-  assert.equal(buttons.length,3);
+  assert.equal(buttons.length,4);
   for(const [i,b] of buttons.entries()){
     b.click();await until(()=>downloads.length===i+1,'导出失败 '+$('dcontent').textContent);
   }
-  const [paper,alpha,report]=downloads;
+  const [vector,paper,alpha,report]=downloads;
   assert.ok(alpha.name.endsWith('-透明.png'));
   const proof=JSON.parse(await report.blob.text());
   assert.equal(proof.characters.length,16);
+  const {paths,doc,metadata}=await checkSVG(vector,16);
+  assert.equal(new Set(paths.map(p=>p.id)).size,16);
+  assert.equal(doc.querySelectorAll('g').length,new Set(proof.characters.map(p=>p.column)).size);
+  assert.deepEqual(metadata.characters.map(c=>c.reference),proof.characters.map(c=>c.reference));
+  const preview=[...$('inkLayer').children];
+  for(const [i,path] of paths.entries()){
+    for(const a of ['d','transform','opacity'])
+      assert.equal(path.getAttribute(a),preview[i].getAttribute(a));
+  }
+  assert.equal(doc.documentElement.getAttribute('viewBox'),$('inkLayer').getAttribute('viewBox'));
+  console.log('通过 · SVG 按列分组，字形、位置、透明度和预览一致');
   assert.ok(proof.characters.every(c=>c.artist==='赵孟頫'&&c.script==='行楷'));
   for(const [index,dl] of [paper,alpha].entries()){
     const bytes=Buffer.from(await dl.blob.arrayBuffer());
@@ -509,7 +568,7 @@ async function exercise(){
   }
   $('close').click();q('[data-paper=clear]').click();await ready();
   assert.ok($('sheet').classList.contains('transparent'));
-  $('export').click();assert.equal(d.querySelectorAll('.buttonRow button').length,2);
+  $('export').click();assert.equal(d.querySelectorAll('.buttonRow button').length,3);
   $('close').click();check();
   console.log('通过 · 纸本、透明 PNG、16 个墨迹区域、无行轴导出、署名与清单');
 }

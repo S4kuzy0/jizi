@@ -34,19 +34,62 @@
     alignment:$('center').checked?'center':'top',gutter:+$('gutter').value,
     tracking:+$('tracking').value,margin:+$('margin').value
   });
+  // Leave original strips alone. Only trace book and variant thumbnails
+  // that enter the viewport, including while scrolling a long sample list.
+  const thumbs=new Map();
+  const visible=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+    const batch=[];
+    for(const {target:img,isIntersecting} of entries)if(isIntersecting){
+      const g=thumbs.get(img);
+      visible.unobserve(img);thumbs.delete(img);
+      if(g&&img.isConnected)batch.push([img,g]);
+    }
+    if(batch.length)traceThumbs(batch);
+  });
+  async function traceThumbs(batch){
+    for(const [img,g] of batch){
+      if(!img.isConnected)continue;
+      try{
+        const ink=await renderer.outline(g);
+        if(img.isConnected)img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(J.glyphSVG(g,ink));
+      }catch{/* Keep the original thumbnail when the scan cannot be traced. */}
+    }
+  }
+  let queued=false;
+  function watchThumbs(){
+    queued=false;
+    for(const [img] of thumbs){
+      if(img.isConnected)visible.observe(img);
+      else{visible.unobserve(img);thumbs.delete(img)}
+    }
+  }
   function picture(g){
-    const el=node('img');el.alt=g.real?g.ch:g.ch+'（字库）';el.src='data:image/png;base64,'+g.png;return el;
+    const el=node('img');
+    el.alt=g.real?g.ch:g.ch+'（字库）';el.src='data:image/png;base64,'+g.png;
+    if(visible&&$('vector').checked){
+      thumbs.set(el,g);
+      if(!queued){queued=true;queueMicrotask(watchThumbs)}
+    }
+    return el;
   }
   function facsimile(g){
     const el=node('img');el.alt='原行　'+g.src[5];
     el.src='data:image/jpeg;base64,'+g.src[6];return el;
   }
   function press(el,yes){el.setAttribute('aria-pressed',String(yes))}
+  let screenScale=1,resizeTimer;
+  const previewScale=()=>$('vector').checked?2.3:Math.max(2.3,Math.min(12,screenScale));
   function sizeSheet(resetScroll=false){
     if(!geometry)return;
     const isPhone=window.matchMedia('(max-width:780px)').matches;
     const k=Math.min(Math.max(48,pane.clientWidth*.91)/geometry.w,Math.max(48,pane.clientHeight-(isPhone?20:42))/geometry.h);
     sheet.style.width=geometry.w*k*mag+'px';sheet.style.height=geometry.h*k*mag+'px';
+    const before=previewScale();
+    screenScale=k*mag*(window.devicePixelRatio||1);
+    if(before!==previewScale()){
+      clearTimeout(resizeTimer);
+      resizeTimer=setTimeout(()=>{if(!timer&&!typing)render()},80);
+    }
     $('zoom').textContent=Math.round(mag*100)+'%';
     $('less').disabled=mag<=.5;$('more').disabled=mag>=6;
     if(resetScroll){pane.scrollLeft=pane.scrollWidth;pane.scrollTop=0}
@@ -144,17 +187,35 @@
     }
     $('empty').hidden=!!n;
   }
+  // Keep the paper, live SVG ink and selection targets on one coordinate grid.
+  function displayInk(layout,paths){
+    const layer=$('inkLayer'),fragment=document.createDocumentFragment();
+    layer.setAttribute('viewBox','0 0 '+layout.w+' '+layout.h);
+    if(paths)for(const m of J.vectorMarks(layout,paths)){
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',m.d);
+      path.setAttribute('opacity',m.opacity);
+      path.setAttribute('transform',m.transform);
+      fragment.append(path);
+    }
+    layer.replaceChildren(fragment);
+  }
   async function render(restart=false){
     if(tooLong)return;
     sheet.setAttribute('aria-busy','true');
-    const current=++request;
+    const current=++request,vector=$('vector').checked;
     try{
-      geometry=J.layout(plan,config(),edits);
+      const layout=geometry=J.layout(plan,config(),edits);
       summary();sizeSheet(restart);touchTargets();
-      const canvas=await renderer.draw(geometry,{scale:Math.max(2.3,Math.min(4,mag*1.5)),proof:true,guide,paper});
+      clearTimeout(resizeTimer);
+      const scale=previewScale();
+      const paths=vector?await renderer.outlines(layout,()=>current!==request):null;
+      if(current!==request)return;
+      const canvas=await renderer.draw(layout,{scale,proof:true,guide,paper,paperOnly:vector});
       if(current!==request)return;
       canvas.id='view';canvas.setAttribute('aria-hidden','true');
       $('view').replaceWith(canvas);
+      displayInk(layout,paths);
       sheet.classList.toggle('transparent',paper==='clear');
       $('error').hidden=true;sheet.setAttribute('aria-busy','false');
     }catch(e){if(current===request)fail(e)}
@@ -241,7 +302,7 @@
     $('which').textContent=sourceName(t)+(adjust.id?' · 已选定':'');
     $('prev').disabled=!selected;$('next').disabled=selected===plan.tokens.length-1;
     const origin=$('origin'),options=$('choices');
-    origin.replaceChildren();options.replaceChildren();$('nudge').hidden=!g;
+    origin.replaceChildren();options.replaceChildren();$('nudge').hidden=$('saveGlyph').hidden=!g;
     if(!g){
       const main=plan.main;
       const range=!main?'当前范围':!main.real?main.name+'字库':mode==='strict'?'《'+main.name+'》':
@@ -375,13 +436,25 @@
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
+  const svgBlob=xml=>new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
+  async function saveGlyph(){
+    const g=plan.tokens[selected]?.g;
+    if(!g)return;
+    try{
+      const ink=await renderer.outline(g);
+      save('集字-'+(g.form||g.ch)+'.svg',svgBlob(J.glyphSVG(g,ink)));
+    }catch(e){
+      $('error').textContent='单字导出失败。'+e.message;$('error').hidden=false;
+    }
+  }
   function exporting(){
     if(!flush())return;
-    const held=plan,layout=geometry;
+    const held=plan,layout=geometry,vector=$('vector').checked;
     const body=open('导出作品'),s=plan.stats;
     const stem='集字-'+plan.tokens.map(t=>t.ch).filter(c=>/^\p{Script=Han}$/u.test(c)).slice(0,12).join('');
     const scale=Math.min(4,12600/geometry.w,12600/geometry.h,Math.sqrt(36e6/geometry.w/geometry.h));
-    body.append(node('p',Math.ceil(geometry.w*scale)+' × '+Math.ceil(geometry.h*scale)+' 像素。只导出墨迹和所选纸色，不含行轴、选框和缺字提示。'));
+    body.append(node('p','SVG 透明底，每字一条可编辑路径，按列分组。'),
+      node('p','PNG 按当前'+(vector?'矢量字':'原字图')+'生成，'+Math.ceil(geometry.w*scale)+' × '+Math.ceil(geometry.h*scale)+' 像素。所有格式均不含行轴、选框和缺字提示。'));
     if(s.peer)body.append(node('p',s.peer+' 字来自其他书家的'+held.main.script+'原帖。可一并保存「逐字出处」核对。'));
     if(s.style)body.append(node('p','其中 '+s.style+' 字来自'+(held.supplement||held.main).name+'字库，未核定原帖。','missing'));
     if(s.missing)body.append(node('p','有 '+s.missing+' 处缺字，导出时保留空位。可返回修改取字范围。','missing'));
@@ -390,18 +463,25 @@
       const all=row.querySelectorAll('button');all.forEach(b=>b.disabled=true);
       try{
         status.textContent='正在准备图像…';
-        const c=await renderer.draw(layout,{scale:4,paper:type});
+        if(type==='svg'){
+          const paths=await renderer.outlines(layout);
+          save(stem+'.svg',svgBlob(J.sheetSVG(held,layout,paths)));
+          status.textContent='已生成透明 SVG，可在矢量编辑器中逐字调整。';
+          return;
+        }
+        const c=await renderer.draw(layout,{scale:4,paper:type,vector});
         const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
         if(!blob)throw Error('图像未能生成');
-        const bytes=J.creditPNG(new Uint8Array(await blob.arrayBuffer()),J.attribution(held));
+        const bytes=J.creditPNG(new Uint8Array(await blob.arrayBuffer()),(vector?'矢量描摹。':'')+J.attribution(held));
         save(stem+(type==='clear'?'-透明':'')+'.png',new Blob([bytes],{type:'image/png'}));
         status.textContent='已生成 PNG。浏览器将保存到下载目录。';
       }catch(e){status.textContent='导出失败。'+e.message}
       finally{all.forEach(b=>b.disabled=false)}
     }
     if(s.missing<plan.tokens.length){
-      if(paper!=='clear')row.append(button('纸本 PNG',()=>output(paper),'accent'));
-      row.append(button('透明 PNG',()=>output('clear'),paper==='clear'?'accent':'outline'));
+      row.append(button('矢量 SVG',()=>output('svg'),vector?'accent':'outline'));
+      if(paper!=='clear')row.append(button('纸本 PNG',()=>output(paper),vector?'outline':'accent'));
+      row.append(button('透明 PNG',()=>output('clear'),!vector&&paper==='clear'?'accent':'outline'));
     }
     row.append(button('出处清单',()=>{
       const data=J.evidence(held,layout);
@@ -451,7 +531,8 @@
     txt.addEventListener('input',clearPrior);
     $('clear').onclick=()=>{clearPrior();txt.value='';update(true);txt.focus()};
     for(const id of ['breaks','limit'])$(id).onchange=()=>{flush();mag=1;update()};
-    $('center').onchange=()=>{flush();render()};
+    $('center').onchange=$('vector').onchange=()=>{flush();render()};
+    $('saveGlyph').onclick=saveGlyph;
     $('useStyles').onchange=()=>update(true,true);
     for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>{
       if(mode===el.dataset.mode)return;mode=el.dataset.mode;$('useStyles').checked=false;
@@ -469,7 +550,7 @@
     };
     $('reset').onclick=()=>{
       $('limit').value=0;$('tracking').value=0;$('gutter').value=134;$('margin').value=73;
-      $('center').checked=false;$('breaks').value='phrase';guide=false;
+      $('center').checked=false;$('vector').checked=true;$('breaks').value='phrase';guide=false;
       press($('guide'),false);paper='rice';
       for(const b of document.querySelectorAll('[data-paper]'))press(b,b.dataset.paper===paper);
       sliders();update(true);

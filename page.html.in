@@ -91,7 +91,9 @@
         <button id="whole" class="link" hidden></button>
       </section>
       <section id="rules">
-        <div class="line"><h2>章法</h2><button id="reset" class="quiet"><svg><use href="#i-reset"/></svg>恢复默认</button></div>
+        <div class="line"><h2>章法</h2>
+          <label class="center vectorOption" title="沿墨迹描摹轮廓，放大查看笔画。取消勾选可对照原字图。"><input type="checkbox" id="vector" checked>矢量字</label>
+          <button id="reset" class="quiet"><svg><use href="#i-reset"/></svg>恢复默认</button></div>
         <div class="pair">
           <label>分列<select id="breaks"><option value="phrase">按标点分列</option><option value="pause">标点处留白</option><option value="flow">忽略标点</option></select></label>
           <label>每列字数<select id="limit"><option value="0">自动</option></select></label>
@@ -120,7 +122,7 @@
       </div>
       <div class="line"><h2 id="glyphTitle"></h2><span class="meta" id="which"></span></div>
       <div id="origin"></div>
-      <h3>换个写法</h3>
+      <div class="line"><h3>换个写法</h3><button id="saveGlyph" class="quiet"><svg><use href="#i-export"/></svg>单字 SVG</button></div>
       <div id="choices" class="candidates" aria-label="可用字形"></div>
       <details id="otherForms" hidden>
         <summary>同简字的其他写法</summary>
@@ -153,7 +155,9 @@
     <div class="viewport" id="viewport">
       <div class="mat" id="mat">
         <div id="sheet" role="group" aria-label="作品">
-          <canvas id="view"></canvas><div id="hits"></div>
+          <canvas id="view"></canvas>
+          <svg id="inkLayer" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="hits"></div>
           <p id="empty" hidden>在题字栏输入一段文字</p>
         </div>
       </div>

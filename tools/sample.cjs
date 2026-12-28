@@ -1,11 +1,11 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {createCanvas,loadImage}=require('@napi-rs/canvas');
+const {createCanvas,loadImage,Path2D}=require('@napi-rs/canvas');
 const {library}=require('../build.cjs');
-require('../compose.js');require('../examples.js');require('../layout.js');require('../render.js');
+require('../compose.js');require('../examples.js');require('../layout.js');require('../vector.js');require('../render.js');
 require('../ink.js');require('../book-files.js');
 const J=globalThis.Jizi,lib=J.library(library());
-const paint=J.renderer({create:createCanvas,load:loadImage});
+const paint=J.renderer({create:createCanvas,load:loadImage,Path:Path2D});
 const dir=path.resolve(process.argv[2]||path.join(__dirname,'..','示例'));
 function save(name,bytes){
   const file=path.join(dir,name);
@@ -16,11 +16,13 @@ async function sample(name,text,types,options={}){
   const plan=J.compose(lib,text,options),geometry=J.layout(plan);
   if(plan.stats.style||plan.stats.missing)throw Error('示例只使用原帖 '+name+' '+plan.tokens.filter(t=>!t.g).map(t=>t.ch).join(''));
   for(const [paper,scale,label] of types){
-    const canvas=await paint.draw(geometry,{paper,scale});
-    const image=Buffer.from(J.creditPNG(canvas.toBuffer('image/png'),J.attribution(plan)));
+    const canvas=await paint.draw(geometry,{paper,scale,vector:true});
+    const image=Buffer.from(J.creditPNG(canvas.toBuffer('image/png'),'矢量描摹。'+J.attribution(plan)));
     save(name+label+'.png',image);
     console.log(name+label,canvas.width,canvas.height,image.length);
   }
+  const paths=await paint.outlines(geometry);
+  save(name+'.svg',Buffer.from(J.sheetSVG(plan,geometry,paths)));
   const data=J.evidence(plan,geometry);
   save(name+'-出处.json',Buffer.from(JSON.stringify(data,null,2)+'\n'));
 }
@@ -42,7 +44,7 @@ async function overview(scale=2){
     credits.push(J.attribution(plan));
     labels.push({x,text,book:plan.main});
   }
-  const cv=await paint.draw({w,h,items},{paper:'rice',scale}),c=cv.getContext('2d');
+  const cv=await paint.draw({w,h,items},{paper:'rice',scale,vector:true}),c=cv.getContext('2d');
   c.setTransform(scale,0,0,scale,0,0);
   const line=(x,y,x2,y2)=>{c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke()};
   c.textBaseline='middle';c.textAlign='left';c.fillStyle='#252820';

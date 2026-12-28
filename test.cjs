@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {crc32,inflateSync}=require('node:zlib');
 const {library,bundle}=require('./build.cjs');
-require('./compose.js');require('./catalog.js');require('./examples.js');require('./layout.js');require('./render.js');
+require('./compose.js');require('./catalog.js');require('./examples.js');require('./layout.js');require('./vector.js');require('./render.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const plan=(s,options,edits)=>J.compose(lib,s,options,edits);
 const additions=require('./tools/works.json');
@@ -538,6 +538,47 @@ test('逐字出处清单和 PNG 署名可回读，新增块的 CRC 正确',()=>{
   assert.deepEqual(bytes.subarray(-12),sample.subarray(-12));
   assert.throws(()=>J.creditPNG(new Uint8Array(3),''));
 });
+test('矢量描摹保留内孔、离点与淡墨，用曲线闭合，坐标回到原图范围',()=>{
+  const w=21,h=23,mask=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const hole=x>3&&x<11&&y>3&&y<19;
+    if(x<15&&!hole||x===20&&y===22)mask[x+w*y]=255;
+  }
+  const ink=J.traceInk(mask,w,h);
+  assert.deepEqual(J.traceInk(mask,w,h),ink);
+  assert.equal((ink.d.match(/M/g)||[]).length,3);
+  assert.equal((ink.d.match(/Z/g)||[]).length,3);
+  assert.match(ink.d,/^M[0-9 .MLQZ]+Z$/);
+  assert.ok(ink.d.includes('Q'));
+  const dim=J.traceInk(mask.map(x=>x?102:0),w,h,84,46);
+  assert.ok(dim.opacity>.35&&dim.opacity<.5);
+  const xy=dim.d.match(/[\d.]+/g).map(Number);
+  assert.ok(xy.every((v,i)=>v>=0&&v<=(i%2?46:84)));
+  assert.ok(xy.some(x=>x>80));
+  assert.throws(()=>J.traceInk(mask,21,22),/尺寸/);
+  assert.throws(()=>J.traceInk(new Uint8Array(6),2,3),/墨迹/);
+  for(const sample of [[255],[255,0,0,255],[0,255,255,0]]){
+    const n=Math.sqrt(sample.length);
+    assert.match(J.traceInk(sample,n,n).d,/^M.*Q.*Z$/);
+  }
+});
+
+test('单字 SVG 转义来源信息，整幅重复字可分别编辑，保留空位与出处',()=>{
+  const p=plan('江江，茶。',{book:'chibi',mode:'strict'}),geo=J.layout(p);
+  const g=p.tokens[0].g,ink=J.traceInk([255],1,1);
+  const one=J.glyphSVG({...g,book:{...g.book,name:'山<&>𠮷',credit:'</metadata><script>1</script>\x01'}},ink);
+  assert.match(one,/山&lt;&amp;&gt;𠮷/);
+  assert.doesNotMatch(one,/<script|\x01|<image|data:image/);
+  const paths=new Map(p.tokens.filter(t=>t.g).map(t=>[t.g.id,ink]));
+  const xml=J.sheetSVG(p,geo,paths);
+  assert.equal((xml.match(/<path /g)||[]).length,2);
+  assert.ok(xml.includes('id="char-1"')&&xml.includes('id="char-2"'));
+  assert.doesNotMatch(xml,/id="char-3"|<image|<text|<use|data:image/);
+  assert.match(xml,/fill-rule="evenodd"/);
+  assert.match(xml,/缺字/);
+  assert.throws(()=>J.sheetSVG(p,geo,new Map()),/矢量字形/);
+});
+
 test('单文件含数据、样式与脚本，无运行时联网请求',()=>{
   const html=bundle();
   assert.ok(html.startsWith('<!doctype html>'));

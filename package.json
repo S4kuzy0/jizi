@@ -1,7 +1,7 @@
 {
   "name": "jizi",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "本地古帖集字，按原行字形和相邻位置重排",
   "scripts": {
     "build": "node build.cjs",
