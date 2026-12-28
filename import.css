@@ -1,0 +1,170 @@
+#importDialog{width:min(800px,95vw);max-width:none;max-height:94dvh;overscroll-behavior:contain}
+#importDialog.editing{width:min(1180px,96vw);height:min(870px,94dvh);overflow:hidden}
+#importDialog[open]{display:flex;flex-direction:column}
+.impHeader{flex:none;gap:20px;border-bottom:1px solid var(--faint);padding:14px 24px;background:var(--panel)}
+.impHeader h2{font-size:20px}
+.impHeader nav,.impActions,.impArrows,.impPageBar,.impSplit,.impCheck,.impListTop{display:flex;align-items:center;gap:8px}
+.impHeader nav{flex:1;gap:2px}
+.impHeader nav button{color:var(--muted);border-radius:20px;padding:5px 14px;font-size:13px}
+.impHeader nav [aria-pressed=true],.impToolRow [aria-pressed=true]{color:#862e1d;background:#f4e8df;border-color:#e1c0ad}
+#impTotal:empty{display:none}
+#impTotal{font-size:12px}
+#impClose{padding:4px 6px;margin-left:auto}
+.impBody{padding:25px 28px;overflow-y:auto;overscroll-behavior:contain}
+.impBody h3{font:600 21px/1.45 var(--song);overflow-wrap:anywhere}
+.impBody p,.impBody small{color:var(--muted);line-height:1.8;overflow-wrap:anywhere}
+.impBody p{font-size:13px}
+.impBody small{font-size:12px}
+.impIntro{display:grid;grid-template-columns:1.45fr 1fr;gap:32px}
+#impDrop,.impGuide{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#impDrop{padding:40px 16px;border:1.5px dashed #b5aa90;background:#f6f2e8;border-radius:6px}
+#impDrop.drag{background:#efe1ce;outline:2px solid var(--accent)}
+#impDrop .impIcon{width:52px;height:52px;color:var(--accent);stroke-width:1.7;fill:none;margin:0 0 16px}
+#impDrop p{margin-top:5px}
+#impChoose{margin:23px 0 12px;min-height:41px;padding-inline:20px}
+.impGuide{align-items:flex-start;text-align:left;padding-right:8px}
+#impIllustration{height:164px;width:100%;background:#e9dfc7;overflow:hidden;margin:12px 0 10px;display:flex;justify-content:center;gap:2px;border-radius:3px}
+#impIllustration img{min-width:0;flex:1;height:100%;object-fit:cover;object-position:top;mix-blend-mode:multiply}
+#impDemo{margin-top:8px;padding-left:0;color:var(--accent)}
+#impDemo svg{width:16px;height:16px}
+.impPrivacy{margin:20px 0 0;padding-top:15px;border-top:1px solid var(--faint)}
+.impBody .impActions{margin-top:24px;justify-content:flex-end}
+#impBatch textarea{width:100%;min-height:122px;max-height:36dvh;margin:10px 0 2px;resize:vertical;line-height:1.6}
+#impBatch h3,#impBatch .impPair{margin-bottom:8px}
+#impBatch .impCheck{min-height:34px}
+#impBatch .impPair label{font-size:13px}
+.batchHead{justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0}
+#batchSummary{font-size:14px;color:#356055}
+#batchSummary.warn{color:#a3341d}
+.impLineLabel .link{margin-left:10px;font-size:13px;padding:1px 4px}
+.impLineLabel small{margin-left:auto}
+#impAsk p{margin-top:14px}
+#impNotice{flex:none;background:#f2eddf;color:#59482d;font-size:13px;padding:9px 22px;overflow-wrap:anywhere}
+#impNotice.warn{background:#f7e6de;color:#8b311d}
+.impListTop{margin-bottom:13px}
+.impListTop input{flex:1}
+#impBookList{display:flex;flex-direction:column}
+.emptyMine{padding:48px 0;text-align:center}
+.mineItem{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:17px;align-items:center;border-top:1px solid var(--faint);padding:15px 0}
+.mineItem strong{font:600 17px/1.5 var(--song);display:block;overflow-wrap:anywhere}
+.mineItem small{display:block;margin-top:4px}
+.mineItem .inkStrip img{width:30px;height:40px}
+.impBody .mineItem .impActions{gap:1px;flex-wrap:wrap;margin-top:0}
+.mineItem button{font-size:13px;padding-inline:8px}
+.mineItem .discard{color:var(--accent)}
+#impEdit{display:flex;flex-direction:column;min-height:0;flex:1}
+.impMain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(335px,36%)}
+.impVisual{display:flex;flex-direction:column;min-height:0;min-width:0;background:#ebe8df;border-right:1px solid var(--faint)}
+.impPageBar{flex:none;padding:8px 15px;gap:3px;border-bottom:1px solid #d9d4c6}
+.impPageBar button,.impToolRow button,.impSplit button{font-size:13px;padding-inline:8px}
+#impAdd{margin-left:auto;color:var(--accent)}
+#impPrev,#impNext,.impArrows button,#impZoomIn,#impZoomOut{font:22px/1.1 var(--ui);padding:0 8px;min-width:32px}
+#impPages{max-width:min(44%,300px);background:transparent;height:34px;border:0;text-overflow:ellipsis}
+.impViewport{flex:1;display:flex;min-height:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 55% 55%,#f7f4eb,#dedacf);scrollbar-width:thin}
+#impPlane{position:relative;flex:none;margin:auto;box-shadow:0 3px 12px #28201529;line-height:0;user-select:none}
+#impImage{background:#fff;display:block;width:100%;height:100%}
+#impBoxes{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:none;fill:none;touch-action:pan-x pan-y}
+#impBoxes.framing{cursor:crosshair;touch-action:none}
+#impBoxes .cropBox{stroke:#272f28;stroke-dasharray:5 3;pointer-events:none}
+#impBoxes rect{vector-effect:non-scaling-stroke}
+#impBoxes .cellBox{cursor:pointer;fill:#0c595c05;stroke:#22564fad;stroke-width:1.1}
+#impBoxes .cellBox.ignored{fill:#4b4d4552;stroke-dasharray:4 4}
+#impBoxes .cellBox.active,#impBoxes .drawing{fill:#cd5a3917;stroke:#ad361e;stroke-width:2.3}
+#impBoxes .handle{cursor:move;touch-action:none;stroke:#fffaf4;stroke-width:1.5;fill:#ae4026}
+#impBoxes .edgeHandle{stroke:transparent;stroke-width:14;touch-action:none}
+.impToolRow{padding:8px 15px 1px;gap:4px;border-top:1px solid #dbd6c9}
+.impSpacer{flex:1}
+#impHint{color:#625e54;font-size:12px;padding:2px 20px 10px}
+.impControls{padding:18px 23px;overflow:auto;overscroll-behavior:contain;min-width:0}
+.impControls label:not(.impCheck),.impPDFArea label{display:block;font-weight:500;font-size:13px}
+#importDialog input:not([type=checkbox],[type=range]),#importDialog select:not(#impPages),#importDialog textarea{
+  padding:7px 9px;width:100%;height:37px;background:#fffefa;border:1px solid #d6cfc0;border-radius:4px;cursor:text;font-weight:400;line-height:1.4;font-size:14px}
+#importDialog select:not(#impPages){cursor:pointer}
+#importDialog textarea{display:block;resize:vertical;height:90px;min-height:72px;line-height:1.55;font:16px/1.6 var(--song);padding:6px 10px}
+.impControls input:not([type=checkbox],[type=range]),.impControls textarea,.impControls label select{margin-top:4px}
+.impControls .impLineLabel{display:flex!important;align-items:baseline;justify-content:space-between;margin-top:13px}
+.impControls small,.impControls span#impCurrent{font:12px var(--ui);color:var(--muted)}
+.impPair{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:10px;margin-top:11px}
+.impHelp{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.impSplit{gap:6px;margin-top:11px}
+.impSplit select{flex:1;padding-left:6px!important;font-size:13px!important}
+#impTune{margin:12px 0;padding:9px 1px;border-block:1px solid var(--faint)}
+#impTune summary{display:list-item;font-size:13px;color:var(--muted);cursor:pointer;margin:0}
+#impTune .line{display:flex;gap:10px;margin:8px 0}
+#impTune .line input{flex:1;width:120px}
+#impTune .impCheck{align-self:end;min-height:36px}
+.impCheck{cursor:pointer;gap:5px;font:13px var(--ui);color:#5f594d}
+.impInspect{margin-bottom:5px;gap:9px;font-size:13px;min-height:30px}
+#importDialog .impInspect #impReading{width:39px;text-align:center;height:31px;margin:0;padding:2px}
+.impInspect #impSkip{font-size:12px;min-height:28px;padding:3px}
+#impCurrent:not(:empty){display:block;margin-bottom:6px}
+.impInspect .link{margin-left:auto;font-size:13px;color:var(--accent);padding:0;min-height:26px}
+#impGlyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(47px,1fr));gap:6px;align-items:start}
+#impGlyphs p{grid-column:1/-1;font-size:13px;color:var(--muted);padding:9px 0}
+#impGlyphs button{display:flex;flex-direction:column;gap:3px;border:1px solid #e3ded0;font-size:12px;padding:6px 3px 3px;color:#6b6254;min-height:61px;background:#f8f4e9}
+#impGlyphs button[aria-pressed=true]{border-color:#9f3926;box-shadow:inset 0 0 0 1px #9f3926;background:#fbefe4;color:var(--accent)}
+#impGlyphs .unread{border:1px dashed #a33e29;color:var(--accent)}
+#impGlyphs img{width:100%;height:34px;object-fit:contain}
+.impFooter{flex:none;display:flex;justify-content:space-between;align-items:center;padding:13px 22px;gap:12px;border-top:1px solid var(--faint);background:var(--panel)}
+.impFooter button,.impActions .accent,.impListTop button{min-height:38px;padding-inline:16px}
+.impPDFArea{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:20px;gap:24px}
+.impPDFArea p{margin:9px 0}
+.pdfThumb,.impArrows{justify-content:center;text-align:center}
+#pdfShot{background:#eee8d9;min-height:120px;padding:12px;display:grid;place-items:center}
+#pdfShot img{display:block;max-width:100%;max-height:38dvh}
+@media(max-width:880px){
+  .impControls{padding:13px 15px}
+  .impMain{grid-template-columns:minmax(0,1fr) 315px}
+  .impPageBar,.impToolRow{padding-inline:6px}
+}
+@media(max-width:735px){
+  #importDialog,#importDialog.editing{max-height:97dvh;width:98vw}
+  #importDialog.editing{height:97dvh}
+  .impHeader{padding:9px 12px;gap:5px}
+  .impHeader h2{font-size:17px}
+  .impHeader nav button{padding-inline:8px;font-size:12px}
+  .impBody{padding:14px}
+  .impIntro,.impPDFArea{grid-template-columns:minmax(0,1fr);gap:12px}
+  #impDrop{padding:18px 7px}
+  .impGuide{display:grid;grid-template-columns:90px 1fr;gap:3px 14px;padding:0}
+  #impIllustration{grid-column:1;grid-row:1/4;margin:0;height:127px}
+  .impGuide h3{font-size:17px;grid-column:2}
+  .impGuide #impDemo{margin:0;justify-self:start}
+  .impMain{display:flex;flex-direction:column;overflow:auto}
+  .impVisual,.impControls{overflow:visible;flex:none}
+  .impVisual{height:clamp(338px,52dvh,495px);border:0}
+  .impToolRow{gap:1px}
+  .impPageBar button,.impToolRow button{padding-inline:6px}
+  #impHint{padding-inline:10px}
+  .impControls{padding:12px 15px 24px}
+  .impFooter{padding:8px 11px;flex-wrap:wrap;gap:8px}
+  .impFooter .impActions{margin-left:auto}
+  .impFooter .impCheck{font-size:12px}
+  .impFooter button,.impListTop button{font-size:13px;padding-inline:9px}
+  .mineItem{grid-template-columns:90px minmax(0,1fr);gap:6px}
+  .impBody .mineItem .impActions{grid-column:1/-1;justify-content:flex-start}
+  #pdfShot img{max-height:29dvh}
+  #importDialog input:not([type=checkbox],[type=range]),#importDialog textarea{font-size:16px}
+}
+@media(max-width:520px){
+  .mastActions{gap:2px}
+  .mastActions button{padding-inline:5px;gap:4px}
+  .mastActions button svg{display:none}
+  #openImport .extended,#sources .extended{display:none}
+}
+@media(max-width:368px){
+  .mast{padding-inline:9px}
+  .impFooter .impActions{gap:4px}
+  .impFooter button{padding-inline:8px}
+  .impSplit{gap:4px}
+  .impSplit button{padding-inline:5px}
+}
+@media print{#importDialog{display:none!important}}
+
+#origin .strip.horizontal{height:94px}
+#origin .strip.horizontal img{max-width:none;width:auto;height:100%;top:0}
+#origin .strip.horizontal i{height:100%;top:0}
+#dcontent .fullStrip.horizontal{width:100%;max-height:220px;object-fit:contain}
+#importDialog[aria-busy=true] button{pointer-events:none;opacity:.6}
+.mastActions button:has(>.extended){gap:0}
+.mastActions button:has(>.extended) svg{margin-right:6px}

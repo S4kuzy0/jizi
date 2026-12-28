@@ -1,0 +1,17 @@
+{
+  "name": "jizi",
+  "private": true,
+  "version": "1.0.0",
+  "description": "本地古帖集字，按原行字形和相邻位置重排",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test test.cjs",
+    "test:page": "node tools/page-test.cjs",
+    "test:all": "npm run build && npm test && npm run test:page"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "jsdom": "31.3.0",
+    "opencc-js": "1.4.2"
+  }
+}

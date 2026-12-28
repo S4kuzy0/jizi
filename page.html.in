@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="application-name" content="集字">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>集字 · 古帖排字</title>
+<style>/*styles*/</style>
+</head>
+<body>
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4v15c3 0 6-1 10 2 4-3 7-2 10-2V4c-3 0-6-1-10 2zm0 0v15"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v6h6m-6 0a8.5 8.5 0 1 1 2 7"/></symbol>
+  <symbol id="i-axis" viewBox="0 0 24 24"><path d="M6 4H4v16h2M18 4h2v16h-2M12 2v20" stroke-dasharray="24 0 24 0 3 3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M8 16 20 4M11 4h9v9M8 5H4v15h15v-4"/></symbol>
+</svg>
+<header class="mast">
+  <div class="brand">
+    <h1 aria-label="集字"><span id="logo">集字</span></h1>
+    <span class="seal" aria-hidden="true">古<br>帖</span>
+    <span class="brandText">古帖排字</span>
+  </div>
+  <div class="row mastActions">
+    <button id="openImport" aria-haspopup="dialog" aria-label="导入字帖"><svg><use href="#i-add"/></svg>导入<span class="extended">字帖</span></button>
+    <button id="sources" aria-label="字帖与出处"><svg><use href="#i-book"/></svg><span class="extended">字帖与</span>出处</button>
+    <button id="export" class="accent"><svg><use href="#i-export"/></svg>导出<span class="desktop">作品</span></button>
+  </div>
+</header>
+<main>
+  <aside class="tools" aria-label="编排">
+    <div id="mainTools">
+      <section class="textBlock">
+        <div class="line">
+          <h2><label for="text">题字</label></h2>
+          <div class="row">
+            <button id="restoreText" class="quiet" hidden>还原题字</button>
+            <button id="clear" class="quiet">清空</button>
+            <button id="samples" class="samples" aria-haspopup="dialog">试一例<span id="sampleCount"></span><svg><use href="#i-down"/></svg></button>
+          </div>
+        </div>
+        <textarea id="text" rows="3" placeholder="输入想写的字句" spellcheck="false" aria-describedby="textTip">江上清风，山间明月。
+白露横江，水光接天。</textarea>
+        <div class="line hint"><span id="textTip">随输入排字，换行另起一列</span><span id="count"></span></div>
+      </section>
+      <section>
+        <div class="line">
+          <h2><label for="query">取帖</label></h2>
+          <div class="row"><span id="coverage" class="meta"></span><button id="clearFilters" class="quiet" hidden>重选</button></div>
+        </div>
+        <div class="pair" id="filters">
+          <label>主帖书家<select id="hand"><option value="auto">自动</option></select></label>
+          <label>书体<select id="script"><option value="auto">自动</option></select></label>
+        </div>
+        <div id="bookPicker">
+          <div class="searchBox">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="search" id="query" placeholder="搜书家、帖名、书体或原文" aria-label="搜索书家、帖名、书体或原文" autocomplete="off" maxlength="120" aria-controls="bookPane" spellcheck="false">
+            <button id="toggleBooks" aria-controls="bookPane" aria-expanded="false" aria-label="展开字帖"><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+          </div>
+          <div id="bookPane" hidden>
+            <div class="line hint"><span id="bookMatches" role="status"></span><button class="quiet" id="useAuto">自动择帖</button></div>
+            <div id="bookHits" aria-label="取帖结果" tabindex="-1"></div>
+          </div>
+          <button id="selection" aria-expanded="false" aria-controls="bookPane">
+            <span id="bookLabel"></span><span id="bookCount"></span>
+          </button>
+        </div>
+        <div id="mode" class="seg" role="group" aria-label="取字范围">
+          <button data-mode="script" aria-pressed="true">同书体补字</button>
+          <button data-mode="works" aria-pressed="false">同书家同书体</button>
+          <button data-mode="strict" aria-pressed="false">只用本帖</button>
+        </div>
+        <div class="hint" id="modeTip"></div>
+        <label id="styleOption" hidden>
+          <input id="useStyles" type="checkbox" autocomplete="off">
+          <span>用同体字库补缺<small id="styleCount"></small></span>
+        </label>
+        <div id="alert" hidden></div>
+        <button id="whole" class="link" hidden></button>
+      </section>
+      <section id="rules">
+        <div class="line"><h2>章法</h2><button id="reset" class="quiet"><svg><use href="#i-reset"/></svg>恢复默认</button></div>
+        <div class="pair">
+          <label>分列<select id="breaks"><option value="phrase">按标点分列</option><option value="pause">标点处留白</option><option value="flow">忽略标点</option></select></label>
+          <label>每列字数<select id="limit"><option value="0">自动</option></select></label>
+        </div>
+        <div class="sliders">
+          <label>字距<input id="tracking" type="range" min="-17" max="40" value="0"><output for="tracking"></output></label>
+          <label>列距<input id="gutter" type="range" min="100" max="200" value="134"><output for="gutter"></output></label>
+          <label>留白<input id="margin" type="range" min="35" max="140" value="73"><output for="margin"></output></label>
+        </div>
+        <div class="line paperRow">
+          <span>纸色</span>
+          <div class="row swatches" role="group" aria-label="纸色">
+            <button data-paper="rice" aria-pressed="true" title="素笺" aria-label="素笺"></button>
+            <button data-paper="cream" aria-pressed="false" title="古纸" aria-label="古纸"></button>
+            <button data-paper="white" aria-pressed="false" title="白纸" aria-label="白纸"></button>
+            <button data-paper="clear" aria-pressed="false" title="透明" aria-label="透明"></button>
+          </div>
+          <label class="center"><input id="center" type="checkbox">列间居中</label>
+        </div>
+      </section>
+    </div>
+    <section id="detail" hidden>
+      <div class="line headDetail">
+        <button id="back"><svg><use href="#i-left"/></svg>返回编排</button>
+        <div class="row"><button id="prev" aria-label="上一字"><svg><use href="#i-left"/></svg></button><span id="at"></span><button id="next" aria-label="下一字"><svg><use href="#i-right"/></svg></button></div>
+      </div>
+      <div class="line"><h2 id="glyphTitle"></h2><span class="meta" id="which"></span></div>
+      <div id="origin"></div>
+      <h3>换个写法</h3>
+      <div id="choices" class="candidates" aria-label="可用字形"></div>
+      <details id="otherForms" hidden>
+        <summary>同简字的其他写法</summary>
+        <p class="hint">这些字的意思可能不同，只在手动选取时使用。</p>
+        <div class="candidates" id="alternatives" aria-label="同简字的其他写法"></div>
+      </details>
+      <div id="choiceHint" class="hint"></div>
+      <div id="nudge">
+        <div class="line"><h3>微调此字</h3><button class="quiet" id="unlock"><svg><use href="#i-reset"/></svg>还原此字</button></div>
+        <div class="sliders">
+          <label>大小<input id="size" type="range" min="58" max="165" value="100"><output for="size"></output></label>
+          <label>左右<input id="moveX" type="range" min="-36" max="36" value="0"><output for="moveX"></output></label>
+          <label>上下<input id="moveY" type="range" min="-36" max="36" value="0"><output for="moveY"></output></label>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <section class="studio" aria-label="作品预览">
+    <div class="ribbon">
+      <div class="workline"><span id="artist"></span><span id="bodyStyle"></span><strong id="title"></strong><span id="summary"></span></div>
+      <div class="row zoom">
+        <button id="guide" aria-label="显示行轴" aria-pressed="false" title="行轴只在预览中显示"><svg><use href="#i-axis"/></svg><span>行轴</span></button>
+        <i></i>
+        <button id="less" aria-label="缩小"><svg><use href="#i-minus"/></svg></button>
+        <button id="zoom" title="适合窗口">100%</button>
+        <button id="more" aria-label="放大"><svg><use href="#i-add"/></svg></button>
+        <button id="fit" title="适合窗口" aria-label="适合窗口"><svg><use href="#i-fit"/></svg></button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="mat" id="mat">
+        <div id="sheet" role="group" aria-label="作品">
+          <canvas id="view"></canvas><div id="hits"></div>
+          <p id="empty" hidden>在题字栏输入一段文字</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <div id="note" role="status" aria-live="polite">正在整理帖页…</div>
+      <button id="showList">逐字出处<svg><use href="#i-right"/></svg></button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="dtitle">
+  <div class="line dialogTop"><h2 id="dtitle"></h2><button id="close" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+  <div id="dcontent"></div>
+</dialog>
+<!--import-->
+<template id="license"><pre><!--apache--></pre></template>
+<script type="application/json" id="catalog"><!--data--></script>
+<script>/*scripts*/</script>
+</body>
+</html>
