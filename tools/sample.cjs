@@ -86,11 +86,11 @@ async function main(){
   await practice();
   if(process.argv.includes('--practice'))return;
   await overview();
-  await sample('山茶花','山茶花',[['rice',4,''],['clear',4,'-透明']]);
+  await sample('山茶花','山茶花',[['rice',4,''],['clear',4,'-透明']],{preferMi:false});
   for(const [name,phrase] of [['山居秋暝节选-同体行书','空山新雨后'],['春暖花开-同体行书','春暖花开'],
     ['望庐山瀑布节选-同体楷书','飞流直下三千尺'],['春夜喜雨节选-同体楷书','好雨知时节']]){
     const [s,book]=J.examples.find(([text,,,mode])=>mode==='script'&&text.startsWith(phrase));
-    await sample(name,s,[['rice',s.length>12?2:3,'']],{book,mode:'script'});
+    await sample(name,s,[['rice',s.length>12?2:3,'']],phrase==='空山新雨后'?{}:{book,mode:'script'});
   }
   await sample('清风著书','清风著书',[['rice',4,'']],{script:'隶书'});
   await sample('天地玄黄-章草','天地玄黄',[['rice',4,'']],{book:'yong'});

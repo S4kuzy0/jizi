@@ -56,12 +56,15 @@
       </section>
       <section>
         <div class="line">
-          <h2><label for="query">取帖</label></h2>
-          <div class="row"><span id="coverage" class="meta"></span><button id="clearFilters" class="quiet" hidden>重选</button></div>
+          <div class="row">
+            <h2><label for="query">取帖</label></h2>
+            <label id="miChoice" class="center" title="自动择帖先找米芾原字，取消后按可取字数择帖。"><input type="checkbox" id="preferMi" checked autocomplete="off">米芾优先</label>
+          </div>
+          <div class="row"><span id="coverage" class="meta" role="status"></span><button id="clearFilters" class="quiet" hidden>重选</button></div>
         </div>
         <div class="pair" id="filters">
           <label>主帖书家<select id="hand"><option value="auto">自动</option></select></label>
-          <label>书体<select id="script"><option value="auto">自动</option></select></label>
+          <label>书体<select id="script" aria-label="书体与缺字数"><option value="auto">自动</option></select></label>
         </div>
         <div id="bookPicker">
           <div class="searchBox">
@@ -91,9 +94,12 @@
         <button id="whole" class="link" hidden></button>
       </section>
       <section id="rules">
-        <div class="line"><h2>章法</h2>
-          <label class="center vectorOption" title="沿墨迹描摹轮廓，放大查看笔画。取消勾选可对照原字图。"><input type="checkbox" id="vector" checked>矢量字</label>
+        <div class="line rulesHead"><h2>章法</h2>
+          <label class="center" title="参考主帖笔画的疏密调节字距和列距，适当收齐等字数各列的末尾。"><input type="checkbox" id="rhythm" checked autocomplete="off">随帖调距</label>
           <button id="reset" class="quiet"><svg><use href="#i-reset"/></svg>恢复默认</button></div>
+        <div class="row inkOptions">
+          <label class="center vectorOption" title="沿墨迹描摹轮廓，放大查看笔画。取消勾选可对照原字图。"><input type="checkbox" id="vector" checked>矢量字</label>
+        </div>
         <div class="pair">
           <label>分列<select id="breaks"><option value="phrase">按标点分列</option><option value="pause">标点处留白</option><option value="flow">忽略标点</option></select></label>
           <label>每列字数<select id="limit"><option value="0">自动</option></select></label>

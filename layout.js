@@ -97,7 +97,7 @@
   }
   // Estimate closest approach of the two silhouettes from their nine ink
   // profiles, with an optical correction for thin forms and for dense strokes.
-  function white(a,b){
+  function white(a,b,spacing){
     if(!a.g||!b.g)return 20;
     const m=a.g.m,n=b.g.m;
     let closest=100;
@@ -110,9 +110,10 @@
     }
     const density=clamp((m[4]+n[4]-54)*.062,-3,4);
     const thin=Math.max(0,1-Math.min(a.h,b.h)/58);
+    if(spacing)return clamp(spacing.gap+density-thin*3-.32*closest,9,27);
     return clamp(20+density+thin*9-.52*closest,9,34);
   }
-  function columnLayout(col,tracking,ref){
+  function columnLayout(col,tracking,ref,spacing,change=0){
     const runs=[];
     for(const p of col){
       if(!p.t.linked||!runs.length)runs.push([]);
@@ -125,7 +126,11 @@
     const placed=[];let prev,base=0;
     for(const run of runs){
       const height=runGeometry(run,tracking);
-      if(prev)base+=Math.max(4,white(prev,run[0])+tracking+run[0].t.gap*100);
+      if(prev){
+        const gap=Math.max(4,white(prev,run[0],spacing)+tracking+run[0].t.gap*100);
+        // Do not tighten a small gap further, even on the longest line.
+        base+=Math.max(Math.min(8,gap),gap+change);
+      }
       for(const p of run){
         p.x+=p.moveX;p.y+=base+p.moveY;placed.push(p);
       }
@@ -141,19 +146,53 @@
     }
     return {placed,minX,maxX,minY,maxY};
   }
+  // Equal-length lines share a loose baseline. Only the seams between
+  // independent runs can absorb space. Leave pauses and manual edits alone.
+  // Read the undisturbed line heights first. A size or position slider must
+  // not recalculate the balance of the other lines or cancel its own edit.
+  function balanceColumns(lines,tracking,spacing){
+    for(let start=0,end;start<lines.length;start=end){
+      const count=lines[start].col.length;
+      end=start+1;
+      while(end<lines.length&&lines[end].col.length===count)end++;
+      if(count<3||end===start+1)continue;
+      const group=lines.slice(start,end).filter(line=>!line.col.some(p=>p.t.gap));
+      if(group.length<2)continue;
+      let sum=0;
+      for(const line of group){
+        const natural=line.col.map(p=>({...p,adjust:1,moveX:0,moveY:0}));
+        line.height=columnLayout(natural,tracking,line.ref,spacing).maxY;
+        sum+=line.height;
+      }
+      for(const line of group){
+        const joins=line.col.filter((p,i)=>i&&!p.t.linked).length;
+        if(joins)line.change=clamp((sum/group.length-line.height)*.78/joins,-6,8);
+      }
+    }
+  }
+  function spacingFor(main){
+    const {gap,pitch}=main?.spacing||{};
+    // Blend the source rhythm with a neutral margin for mixed manuscripts.
+    return {gap:gap==null?18:clamp(.7*gap+.3*18,13,23),
+      gutter:pitch==null?124:clamp(.75*pitch+.25*134,112,146)};
+  }
   function layout(plan,settings={},edits={}){
     const tracking=bound(Number(settings.tracking),-17,40);
-    const gutter=clamp(Number(settings.gutter)||134,100,200);
+    const spacing=settings.rhythm===false?null:spacingFor(plan.main);
+    const natural=(spacing?.gutter||134)+bound(Number(settings.gutterOffset),-34,66);
+    const gutter=Number(settings.gutter)?clamp(Number(settings.gutter),100,200):clamp(natural,90,215);
     const margin=clamp(Number(settings.margin)||73,35,140);
     const lines=plan.columns.map(col=>col.map((t,i)=>
       dimensions(t,edits,plan.main,t.linked||col[i+1]?.linked)));
     const source=plan.supplement&&!plan.tokens.some(t=>t.g?.real)?plan.supplement:plan.main;
     const sheet=lines.length>1?guide(lines.flat(),source):null;
-    const columns=lines.map(col=>{
+    const measured=lines.map(col=>{
       const local=guide(col,source);
       const ref=local?.count>=3?local:sheet||local;
-      return columnLayout(col,tracking,ref);
+      return {col,ref};
     });
+    if(spacing)balanceColumns(measured,tracking,spacing);
+    const columns=measured.map(({col,ref,change})=>columnLayout(col,tracking,ref,spacing,change));
     if(!columns.length)return {w:530,h:565,items:[],axes:[],columns:[]};
     let axis=0,left=0,maxHeight=0,prev;
     for(const c of columns){

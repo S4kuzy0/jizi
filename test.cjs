@@ -6,6 +6,7 @@ const {library,bundle}=require('./build.cjs');
 require('./compose.js');require('./catalog.js');require('./examples.js');require('./layout.js');require('./vector.js');require('./render.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const plan=(s,options,edits)=>J.compose(lib,s,options,edits);
+const coveragePlan=(s,options,edits)=>plan(s,{...options,preferMi:false},edits);
 const additions=require('./tools/works.json');
 const newCols=additions.flatMap(b=>b.pages.flatMap(p=>p.columns));
 const newCount=newCols.reduce((n,c)=>n+c.text.replaceAll('·','').length-(c.skip?.length||0),0);
@@ -49,7 +50,78 @@ test('原帖和整篇字库分别计数，所有索引都指向带透明度的�
     assert.equal(b.toString('ascii',b.length-8,b.length-4),'IEND');
   }
 });
-test('按整段择帖，各件作品的原句均能取全',()=>{
+test('自动优先米芾，按全句选择原帖，手选字帖、书家和书体先于偏好',()=>{
+  const p=plan(defaultText);
+  assert.equal(p.main.key,'shusu');
+  assert.equal(p.main.artist,'米芾');
+  assert.equal(p.stats.missing,0);assert.ok(p.stats.primary>=10);
+  assert.ok(p.tokens.every(t=>t.g.real&&t.g.book.script==='行书'));
+  assert.equal(plan(defaultText,{preferMi:false}).main.key,'chibi');
+  assert.equal(plan(defaultText,{book:'chibi'}).main.key,'chibi');
+  assert.equal(plan(defaultText,{artist:'赵孟頫'}).main.artist,'赵孟頫');
+  assert.equal(plan('上有黄庭',{script:'楷书'}).main.script,'楷书');
+  const grass=plan('崇德郡君',{script:'草书'});
+  assert.equal(grass.main.key,'miChong');
+  assert.ok(grass.tokens.every(t=>!t.g||t.g.book.script==='草书'));
+  const letter=lib.works.find(b=>b.key==='miRiceLetter');
+  if(letter){
+    const msg=plan('丹阳米甚贵');
+    assert.equal(msg.main.key,letter.key);
+    const borrowed=plan('山清气爽丹阳米甚贵',{book:'shusu'});
+    const glyphs=J.layout(borrowed).items.filter(p=>p.g?.book===letter);
+    assert.ok(glyphs.length>0);
+    assert.ok(Math.max(...glyphs.map(p=>p.h))>60);
+  }
+  const absent=[...lib.lookup].find(([,rows])=>rows.some(g=>g.real)&&!rows.some(g=>g.real&&g.book.artist==='米芾'));
+  const ordinary=plan(absent[0]);
+  assert.notEqual(ordinary.main.artist,'米芾');
+  assert.equal(ordinary.main.key,plan(absent[0],{preferMi:false}).main.key);
+});
+
+test('逐书体缺字预报按字位计数，切换后的范围、主帖和字库补缺一致',()=>{
+  const sample='明月，明月。發髮云，風𪚥𪚥！';
+  for(const settings of [{},{mode:'strict'},{mode:'works'},{useStyles:true},
+    {artist:'赵孟頫'},{book:'shusu',mode:'strict'},{preferMi:false},{book:'wang',useStyles:true}]){
+    const p=plan(sample,settings);
+    const scripts=new Set(lib.books.filter(b=>!settings.artist||settings.artist===b.artist).map(b=>b.script));
+    assert.equal(p.scriptCounts.size,scripts.size+1);
+    for(const [script,{book,missing}] of p.scriptCounts){
+      const opts={...settings,script};
+      if(opts.book&&script!=='auto'&&script!==p.main.script)delete opts.book;
+      const next=plan(sample,opts);
+      assert.equal(next.main?.key,book.key,script);
+      assert.equal(next.stats.missing,missing,script+' '+JSON.stringify(settings));
+      assert.ok(missing>=2&&missing<=p.tokens.length);
+    }
+  }
+  assert.equal(plan('，。').scriptCounts.size,0);
+  assert.equal(plan('𪚥，𪚥').scriptCounts.get('行书').missing,2);
+});
+
+test('随帖调距收拢等长列尾，保留连写、长短句和手调位置',()=>{
+  const s='空山新雨后，天气晚来秋。明月松间照，清泉石上流。';
+  const p=plan(s),natural=J.layout(p),fixed=J.layout(p,{rhythm:false});
+  const spread=l=>Math.max(...l.columns.map(c=>c.maxY))-Math.min(...l.columns.map(c=>c.maxY));
+  assert.ok(spread(natural)<spread(fixed)*.65);
+  assert.ok(natural.axes[0]-natural.axes[1]<fixed.axes[0]-fixed.axes[1]);
+  checkPlacement(natural);
+  const l=J.layout(plan('山清气爽九秋天，黄菊红茱满泛船。'));
+  for(const [i,a] of l.items.entries())if(a.t.linked){
+    const b=l.items[i-1];
+    tiny(a.x-b.x,(a.g.x-b.g.x)*a.k);tiny(a.y-b.y,(a.g.y-b.g.y)*a.k);
+  }
+  const short=J.layout(plan('山清气爽九秋天，明月。'));
+  assert.ok(short.columns[0].maxY>short.columns[1].maxY*2);
+  const manual=J.layout(p,{}, {4:{y:22}});
+  tiny(manual.items[4].y-natural.items[4].y,22);
+  const resized=J.layout(p,{}, {4:{size:1.27}});
+  for(const [i,o] of natural.items.entries())if(i!==4){
+    tiny(manual.items[i].y,o.y);tiny(resized.items[i].y,o.y);
+  }
+  checkPlacement(manual);
+});
+
+test('关闭米芾优先后按整段覆盖择帖，各件作品的原句均能取全',()=>{
   for(const [key,s] of [
     ['chibi',defaultText],['luoshen','翩若惊鸿，婉若游龙。'],
     ['qian','律吕调阳，云腾致雨。'],['yong','天地玄黄，宇宙洪荒。日月盈昃，辰宿列张。'],
@@ -60,14 +132,14 @@ test('按整段择帖，各件作品的原句均能取全',()=>{
     ['lian','闭关难谢人求赋，列架刚容自著书。'],
     ['lanting','永和九年，岁在癸丑。暮春之初，会于会稽山阴之兰亭。']
   ]){
-    const p=plan(s);
+    const p=coveragePlan(s);
     assert.equal(p.main.key,key,s);
     assert.equal(p.stats.primary,p.tokens.length);
     assert.ok(p.stats.links>0);
     assert.ok(p.tokens.every(t=>t.g.book===p.main));
   }
-  assert.deepEqual(plan(defaultText).stats,{primary:16,other:0,peer:0,style:0,missing:0,links:10});
-  const t=plan('山茶花',{mode:'works'});
+  assert.deepEqual(coveragePlan(defaultText).stats,{primary:16,other:0,peer:0,style:0,missing:0,links:10});
+  const t=coveragePlan('山茶花',{mode:'works'});
   assert.equal(t.stats.primary,2);
   assert.equal(t.stats.other,1);
   assert.ok(t.tokens.every(t=>t.g?.book.artist==='赵孟頫'));
@@ -75,7 +147,7 @@ test('按整段择帖，各件作品的原句均能取全',()=>{
   assert.match(t.tokens[1].g.src[5],/惠茶/);
 });
 test('同册仍须同体，行书取八、十札，不能混入二札的草书',()=>{
-  const p=plan('山茶花');
+  const p=coveragePlan('山茶花');
   assert.equal(p.main.key,'letter');
   assert.ok(p.tokens.every(t=>t.g?.book.album==='故書000253'&&t.g.book.script==='行书'));
   const first=p.tokens[0];
@@ -88,12 +160,12 @@ test('同册仍须同体，行书取八、十札，不能混入二札的草书',
   assert.ok(first.allowed.slice(0,5).every(local));
   const grass=lib.lookup.get('山').find(g=>g.book.key==='letter2');
   assert.ok(grass&&!first.allowed.includes(grass));
-  assert.equal(plan('山茶花',{},{0:{id:grass.id}}).tokens[0].g.id,first.g.id);
-  const pinned=plan('山茶花',{book:'letter2',mode:'works'});
+  assert.equal(coveragePlan('山茶花',{},{0:{id:grass.id}}).tokens[0].g.id,first.g.id);
+  const pinned=coveragePlan('山茶花',{book:'letter2',mode:'works'});
   assert.equal(pinned.tokens[0].g,grass);
   assert.equal(pinned.stats.missing,2);
-  assert.equal(plan('山茶花',{book:'letter',mode:'strict'}).stats.missing,1);
-  const borrowed=plan('山',{book:'letter'});
+  assert.equal(coveragePlan('山茶花',{book:'letter',mode:'strict'}).stats.missing,1);
+  const borrowed=coveragePlan('山',{book:'letter'});
   assert.equal(J.evidence(borrowed,J.layout(borrowed)).main,borrowed.main.name);
 });
 test('苏轼两帖可以同体互补，刘墉不同书体、颜真卿字库均不得串入',()=>{
@@ -108,9 +180,9 @@ test('苏轼两帖可以同体互补，刘墉不同书体、颜真卿字库均�
   assert.equal(plan('阶庭兰玉天',{book:'jiZhi',mode:'works'}).stats.missing,1);
 });
 
-test('默认同书体补字，先同册、同书家，最后同体跨书家。开启字库只补空位',()=>{
+test('按覆盖择帖时同书体补字，先同册、同书家，最后同体跨书家。开启字库只补空位',()=>{
   const text='床前明月光，疑是地上霜。举头望明月，低头思故乡。';
-  const narrow=plan(text,{mode:'works'}),normal=plan(text),filled=plan(text,{useStyles:true});
+  const narrow=coveragePlan(text,{mode:'works'}),normal=coveragePlan(text),filled=coveragePlan(text,{useStyles:true});
   assert.equal(normal.mode,'script');
   assert.equal(normal.main.script,'行书');
   assert.equal(narrow.stats.missing,4);
@@ -134,28 +206,28 @@ test('默认同书体补字，先同册、同书家，最后同体跨书家。�
   assert.deepEqual(rows.characters.filter(c=>c.kind==='peer').map(c=>c.input),['床','低','乡']);
   assert.match(rows.characters.find(c=>c.kind==='style').notice,/未核定原帖/);
   assert.match(rows.credit,/同体借入 3 字/);assert.match(rows.credit,/字库补入 1 字/);
-  assert.equal(plan(text,{mode:'works',useStyles:true}).stats.style,0);
-  assert.equal(plan(text,{mode:'strict',useStyles:true}).stats.style,0);
-  const other=plan('山重水复疑无路，柳暗花明又一村。');
+  assert.equal(coveragePlan(text,{mode:'works',useStyles:true}).stats.style,0);
+  assert.equal(coveragePlan(text,{mode:'strict',useStyles:true}).stats.style,0);
+  const other=coveragePlan('山重水复疑无路，柳暗花明又一村。');
   assert.equal(other.stats.missing,0);assert.equal(other.stats.peer,2);
-  const auto=plan('春暖花开'),byHand=plan('春暖花开',{mode:'works'});
+  const auto=coveragePlan('春暖花开'),byHand=coveragePlan('春暖花开',{mode:'works'});
   assert.equal(auto.stats.missing,0);assert.equal(byHand.stats.missing,1);
-  const chibi=plan('海上生明月，天涯共此时。',{book:'chibi',useStyles:true});
+  const chibi=coveragePlan('海上生明月，天涯共此时。',{book:'chibi',useStyles:true});
   assert.equal(chibi.main.script,'行楷');
   assert.ok(!chibi.offer&&!chibi.supplement);
   assert.equal(chibi.stats.missing,1);
   const sentence='海上生明月，天涯共此时。';
-  const suggestion=plan(sentence);
+  const suggestion=coveragePlan(sentence);
   assert.equal(suggestion.main.script,'行楷');
   assert.ok(suggestion.swap&&suggestion.swap.total===10);
-  assert.ok(!chibi.swap&&!plan(sentence,{script:'行楷'}).swap);
-  const swapped=plan(sentence,{script:suggestion.swap.script,useStyles:true});
+  assert.ok(!chibi.swap&&!coveragePlan(sentence,{script:'行楷'}).swap);
+  const swapped=coveragePlan(sentence,{script:suggestion.swap.script,useStyles:true});
   assert.equal(swapped.stats.missing,0);assert.equal(swapped.stats.style,suggestion.swap.count);
   assert.ok(swapped.tokens.every(t=>t.g.book.script===suggestion.swap.script));
-  assert.equal(plan('你好',{mode:'works'}).swap,null);
-  const peer=plan('床',{book:'luoshen'}).tokens[0].g;
+  assert.equal(coveragePlan('你好',{mode:'works'}).swap,null);
+  const peer=coveragePlan('床',{book:'luoshen'}).tokens[0].g;
   assert.ok(peer.real&&peer.book.artist!=='赵孟頫');
-  assert.equal(plan('床',{book:'luoshen',mode:'works'},{0:{id:peer.id}}).tokens[0].g,null);
+  assert.equal(coveragePlan('床',{book:'luoshen',mode:'works'},{0:{id:peer.id}}).tokens[0].g,null);
   const query='山重水复疑无路柳暗花明又一村',idx=J.catalog(lib);
   const hits=mode=>idx.results(query,normal.plans,b=>b.real,mode);
   assert.ok(hits('script').some(p=>p.cross&&p.book.script==='行书'));
@@ -346,9 +418,9 @@ test('例句各有完整出处，标明跨书家取字，所有例句全文同�
   for(const [s,k,,scope] of J.examples){
     const phrase=idx.plain(s);
     assert.ok(phrase&&!seen.has(phrase),s);seen.add(phrase);
-    const p=plan(s,{book:k});
+    const p=coveragePlan(s,{book:k});
     assert.ok(p.main,s);
-    const preview=J.examplePlan(lib,s,{book:k});
+    const preview=J.examplePlan(lib,s,{book:k,preferMi:false});
     assert.equal(preview.main?.key,p.main.key,s);
     assert.deepEqual(preview.tokens.map(t=>t.g?.id),p.tokens.map(t=>t.g?.id),s);
     assert.deepEqual(preview.stats,p.stats,s);
@@ -358,7 +430,7 @@ test('例句各有完整出处，标明跨书家取字，所有例句全文同�
     represented.add(p.main.key);
     if(scope==='script'){
       assert.ok(p.main.real&&p.stats.peer,s);cross++;
-      assert.ok(plan(s,{mode:'works'}).stats.missing,s);
+      assert.ok(coveragePlan(s,{mode:'works'}).stats.missing,s);
     }
     for(const t of p.tokens){
       assert.equal(t.g.book.script,p.main.script);
@@ -367,7 +439,7 @@ test('例句各有完整出处，标明跨书家取字，所有例句全文同�
     }
     checkPlacement(J.layout(p));
     const settings={limit:5,breaks:'pause',alignment:'center',tracking:-12};
-    const narrow=plan(s,{...settings,book:k});
+    const narrow=coveragePlan(s,{...settings,book:k});
     assert.equal(narrow.stats.missing,0,s);
     checkPlacement(J.layout(narrow,settings));
   }
@@ -428,8 +500,8 @@ test('同一原行连续字保留二维位移和长宽比，逐行校验',()=>{
     }
   }
   assert.ok(pairs>3750);
-  assert.equal(plan('水光接天').stats.links,3);
-  assert.equal(plan('天朗气清惠风和畅').stats.links,7);
+  assert.equal(coveragePlan('水光接天').stats.links,3);
+  assert.equal(coveragePlan('天朗气清惠风和畅').stats.links,7);
 });
 test('锁定重字、重排、限幅与命中测试',()=>{
   const p=plan('江上，横江',{book:'chibi'});

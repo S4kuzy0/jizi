@@ -109,6 +109,10 @@
       $('bookMatches').textContent=(original-own)+' 件原帖 · '+(own?own+' 件自录 · ':'')+
         (rows.length-original)+' 款字库'+(total&&!own?'　按题字计数':'');
       const pinned=plan.main;
+      if(!terms&&key==='auto'&&pinned?.real&&plan.stats.primary){
+        const current=rows.findIndex(r=>r.book===pinned);
+        if(current>0)rows.unshift(...rows.splice(current,1));
+      }
       $('useAuto').disabled=key==='auto';
       let style=false;
       for(const row of rows){
@@ -145,11 +149,30 @@
       }
       hits.replaceChildren(fragment);hits.scrollTop=0;
     }
+    function countScripts(){
+      // Switching a script releases an incompatible pin. The current row also
+      // includes any manually selected reading that is still on the paper.
+      for(const o of script.options){
+        const projected=plan.scriptCounts.get(o.value);
+        const active=o.selected,book=active?plan.main:projected?.book;
+        const missing=active?plan.stats.missing:projected?.missing;
+        const total=plan.tokens.length;
+        const base=o.value==='auto'?'自动'+(book&&total>missing?'·'+book.script:''):o.value;
+        const label=book&&!book.real?' · 字库':'';
+        const count=total&&missing!=null?(missing?'缺 '+missing+' 字':'已齐'):'';
+        const text=o.disabled?o.value+' · 未收':base+(count?' · '+count:'')+label;
+        if(o.textContent!==text)o.textContent=text;
+        const title=book&&total?raw(book)+'，'+(total-missing)+' / '+total+' 字':text;
+        if(o.title!==title)o.title=title;
+      }
+    }
     function refresh(next){
       plan=next;
       $('sampleCount').textContent=(examples.length-(config().mode==='script'?0:wideCount))+' 条';
       const b=plan.main,n=plan.tokens.length,scoped=lib.books.filter(book=>accept(book));
       const checked=key!=='auto';
+      $('miChoice').hidden=checked||hand.value!=='auto'||!scoped.some(b=>b.real&&b.artist==='米芾');
+      countScripts();
       const label=checked&&b?raw(b):'自动择帖'+(b&&n!==plan.stats.missing?' · '+b.name:'');
       $('bookLabel').textContent=label;
       $('selection').title=label;
@@ -191,6 +214,8 @@
       filters();update(true);
     };
     $('clearFilters').onclick=reset;
+    $('preferMi').onchange=()=>update(true);
+    script.addEventListener('focus',flush);
     $('useAuto').onclick=()=>{
       if(lib.works.some(b=>accept(b)))selectBook('auto');else reset();
     };
@@ -214,7 +239,9 @@
       const line=node('div',null,'line');line.append(count,label);
       const list=node('div',null,'exampleList');list.id='exampleList';
       bar.append(input,line);body.append(bar,list);
-      const options={mode:scope.mode,useStyles:scope.useStyles,limit:scope.limit,breaks:scope.breaks};
+      // A curated sample keeps the manuscript shown in its preview. The
+      // current-scope list, by contrast, uses the reader's preferences.
+      const options={mode:scope.mode,useStyles:scope.useStyles,limit:scope.limit,breaks:scope.breaks,preferMi:false};
       let samples=[];
       const lazy=typeof IntersectionObserver==='function'&&new IntersectionObserver(entries=>{
         for(const {target,isIntersecting} of entries){
@@ -256,7 +283,7 @@
         for(const s of choices){
           const b=s.book;
           const row=button(null,()=>{
-            const target=only.checked?scope:{book:s.key||'auto'};
+            const target=only.checked?scope:{book:s.key||(scope.preferMi?s.book.key:'auto')};
             dialog.close();chooseSample(s.text,target);
           },'exampleRow');
           row.dataset.sample=s.i;

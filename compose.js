@@ -127,6 +127,7 @@
       book.real=book.source==='work';
       if(!book.artist||!book.script)throw Error('缺少书家或书体 '+book.key);
       book.ids=new Set();
+      if(book.real)book.spacing=manuscriptSpacing(book);
       const masses=[],densities=[];
       for(const r of book.rows){
         const [ch,line,order,x,y,w,h,m,png,edge]=r;
@@ -337,6 +338,40 @@
     }
     return choice;
   }
+  // A preference, not an artist filter. Keep every script available and
+  // never credit a manuscript that contributes no original to this text.
+  const matches=(filter,value)=>!filter||filter==='auto'||filter===value;
+  function chooseSource(plans,opt,script){
+    const candidates=plans.filter(({book})=>matches(opt.artist,book.artist)&&matches(script,book.script));
+    const pinned=candidates.find(p=>p.book.key===opt.book);
+    if(pinned)return pinned;
+    const best=candidates.find(p=>p.book.real);
+    if(!best)return candidates.length===1?candidates[0]:null;
+    if(opt.preferMi===false||opt.artist&&opt.artist!=='auto')return best;
+    // Among Mi Fu's manuscripts prefer the hand contributing most original
+    // characters, then coverage and contiguous text. Break ties with 蜀素帖.
+    const mi=candidates.filter(p=>p.book.real&&p.book.artist==='米芾'&&p.hit);
+    return mi.sort((a,b)=>b.handHit-a.handHit||b.coverage-a.coverage||b.hit-a.hit||
+      b.neighbors-a.neighbors||Number(b.book.key==='shusu')-Number(a.book.key==='shusu'))[0]||best;
+  }
+  function scriptCounts(plans,opt,tokens,mode){
+    const counts=new Map(),fills=new Map();
+    if(!tokens.length)return counts;
+    // Use the same coverage and one-dictionary offer as the real switch.
+    // Work on the unfiltered pools, before prepare narrows them to one hand.
+    for(const script of new Set(['auto',...plans.map(p=>p.book.script)])){
+      const p=chooseSource(plans,opt,script);
+      if(!p)continue;
+      const b=p.book;
+      let extra=0;
+      if(opt.useStyles===true&&mode==='script'&&b.real&&!b.isolated){
+        if(!fills.has(b.script))fills.set(b.script,offerFor(tokens,b,mode)?.count||0);
+        extra=fills.get(b.script);
+      }
+      counts.set(script,{book:b,missing:tokens.length-p.coverage-extra});
+    }
+    return counts;
+  }
   function prepare(tokens,main,mode,supplement){
     const permit=g=>g.book===main||mode!=='strict'&&compatible(main,g.book)||
       mode==='script'&&sameScript(main,g.book);
@@ -361,8 +396,35 @@
     const first=t.pool[0].book,level=priority(main,first);
     return t.pool.filter(g=>level>=3?g.book===first:priority(main,g.book)===level);
   }
+  // Manuscripts use different scan resolutions. Read the proportions once
+  // from the original coordinates, independent of the current selection.
+  function manuscriptSpacing(book){
+    const spans=[],gaps=[],axes=[];
+    const unit=line=>line[7]?.unit||book.unit;
+    let previous;
+    for(const row of book.rows){
+      const [,line,order,,y,w,h]=row,src=book.lines[line];
+      const k=100/unit(src);
+      spans.push(Math.max(w,h)*k);
+      if(previous&&previous[1]===line&&previous[2]+1===order&&!src[7]?.horizontal)
+        gaps.push((y-previous[4]-previous[6])*k);
+      previous=row;
+    }
+    for(let i=1;i<book.lines.length;i++){
+      const a=book.lines[i-1],b=book.lines[i];
+      if(a[0]===b[0]&&!a[7]?.horizontal&&!b[7]?.horizontal&&a[2]!==b[2])
+        axes.push(Math.abs(b[2]-a[2])*100/unit(b));
+    }
+    const median=list=>list.sort((a,b)=>a-b)[Math.floor(list.length/2)];
+    // Some sheets record the line image width as the unit. Correct this
+    // for the whole sheet, never separately for two adjacent characters.
+    const span=median(spans);
+    const factor=!book.personal&&spans.length>=5&&span>0&&span<55?clamp(81/span,1,4.5):1;
+    return {factor,gap:gaps.length>=4?median(gaps)*factor:null,
+      pitch:axes.length>=2?median(axes)*factor:null};
+  }
   function scale(g){
-    if(g.real)return 100/(g.src[7]?.unit||g.book.unit);
+    if(g.real)return 100*(g.book.spacing?.factor||1)/(g.src[7]?.unit||g.book.unit);
     // Dictionary characters are often trimmed to both ends of their ink.
     // Their native width to height ratio must survive, in particular for 一.
     const slender=g.h/g.w;
@@ -435,7 +497,6 @@
     const columns=parse(text,opt),tokens=columns.flat();
     inspect(lib,columns);
     const mode=opt.mode==='strict'?'strict':!opt.mode||opt.mode==='script'?'script':'works';
-    const matches=(filter,value)=>!filter||filter==='auto'||filter===value;
     const requested=opt.book&&opt.book!=='auto';
     const eligible=b=>matches(opt.artist,b.artist)&&matches(opt.script,b.script)&&
       (requested?b.key===opt.book:b.real);
@@ -443,7 +504,9 @@
     // sources, including when the example list only ranks one pinned book.
     const candidates=preview?lib.books.filter(eligible):lib.books;
     const plans=rank(candidates,columns,mode);
-    const main=plans.find(({book})=>eligible(book))?.book||null;
+    const chosen=requested?plans.find(({book})=>eligible(book)):chooseSource(plans,opt,opt.script);
+    const main=chosen?.book||null;
+    const counts=preview?null:scriptCounts(plans,opt,tokens,mode);
     const offer=!preview||opt.useStyles===true?offerFor(tokens,main,mode):null;
     const swap=!preview&&lib.styles.length?alternative(tokens,plans,main,mode,offer,opt):null;
     const supplement=opt.useStyles===true&&offer?offer.book:null;
@@ -460,7 +523,7 @@
       t.sameAlbum=t.kind==='other'&&sameAlbum(main,t.g.book);
       stats[t.kind]++;if(t.linked)stats.links++;
     }
-    return {columns,tokens,main,plans,stats,offer,supplement,swap,mode:main&&!main.real?'collection':mode};
+    return {columns,tokens,main,plans,stats,scriptCounts:counts,offer,supplement,swap,mode:main&&!main.real?'collection':mode};
   }
   const examplePlan=(lib,text,opt)=>compose(lib,text,opt,{},true);
   scope.Jizi={library,parse,compose,examplePlan,compatible,sameScript,scale,clamp,follows};

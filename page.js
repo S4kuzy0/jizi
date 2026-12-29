@@ -30,8 +30,9 @@
     load(url){const im=new Image();im.src=url;return im.decode().then(()=>im)}
   });
   const config=()=>({
+    preferMi:$('preferMi').checked,rhythm:$('rhythm').checked,
     mode,useStyles:mode==='script'&&$('useStyles').checked,book:picker.key,artist:$('hand').value,script:$('script').value,limit:+$('limit').value,breaks:$('breaks').value,
-    alignment:$('center').checked?'center':'top',gutter:+$('gutter').value,
+    alignment:$('center').checked?'center':'top',gutterOffset:+$('gutter').value-134,
     tracking:+$('tracking').value,margin:+$('margin').value
   });
   // Leave original strips alone. Only trace book and variant thumbnails
@@ -129,12 +130,12 @@
     const identified=main&&n&&(n!==s.missing||picker.key!=='auto');
     $('count').textContent=n+' 字';
     $('coverage').textContent=n?(collection?'字库 ':'主帖 ')+(collection?s.style:s.primary)+' / '+n+' 字':'';
+    $('coverage').title=n?'全篇 '+n+' 字，'+(s.missing?'还缺 '+s.missing+' 字':'已集齐'):'';
     $('artist').textContent=identified?(s.peer||plan.supplement&&s.style?'主帖 · ':'')+main.artist+(collection?'款':''):'';
     $('bodyStyle').textContent=identified?main.script:'';
     $('title').textContent=!n?'待题字':!identified?'未找到对应字形':collection?'整篇字库':'《'+main.name+'》'+(main.personal?' · 自录':'');
     $('summary').textContent=n?geometry.axes.length+' 列 · '+n+' 字':'';
     $('hand').title=identified?'主帖书家 · '+main.artist:'主帖书家';
-    $('script').options[0].textContent=identified?'自动·'+main.script:'自动';
     picker.refresh(plan);
     $('mode').hidden=collection;
     const family=main?.real?lib.works.filter(b=>J.compatible(b,main)):[];
@@ -161,7 +162,7 @@
     const notice=$('alert');notice.replaceChildren();
     if(s.missing){
       const a=tokens.filter(t=>!t.g),names=[...new Set(a.map(t=>t.ch))];
-      const para=node('div','缺字留白　');
+      const para=node('div','缺 '+s.missing+' 字，留白　');
       for(const ch of names.slice(0,12))para.append(button(ch,()=>choose(a.find(t=>t.ch===ch).index)));
       if(names.length>12)para.append('等 '+names.length+' 字');
       notice.append(para);
@@ -243,6 +244,8 @@
       request++;$('error').hidden=false;
       $('error').textContent='本次最多排 1,600 个字符（含标点和换行）。已保留全文，请分段排写。';
       $('count').textContent='超过 1,600 字符';
+      for(const o of $('script').options)o.title=o.textContent=o.value==='auto'?'自动':o.value;
+      $('coverage').textContent=$('coverage').title='';$('alert').hidden=true;
       $('export').disabled=$('showList').disabled=true;
       sheet.setAttribute('aria-busy','false');return;
     }
@@ -266,7 +269,8 @@
     for(const el of document.querySelectorAll('input[type=range]')){
       const v=+el.value,offset={gutter:134,margin:73,size:100}[el.id]||0;
       const d=v-offset;
-      const formatted=el.id==='size'?v+'%':d===0?'原值':(d>0?'+':'')+d;
+      const natural=$('rhythm').checked&&(el.id==='tracking'||el.id==='gutter')?'随帖':'原值';
+      const formatted=el.id==='size'?v+'%':d===0?natural:(d>0?'+':'')+d;
       el.nextElementSibling.textContent=formatted;
       el.style.setProperty('--portion',(100*(v-el.min)/(el.max-el.min))+'%');
     }
@@ -523,7 +527,7 @@
     $('restoreText').onclick=()=>{
       if(!prior)return;
       const old=prior;clearPrior();
-      picker.setSource(old.options.book,old.options);
+      $('preferMi').checked=old.options.preferMi;picker.setSource(old.options.book,old.options);
       txt.value=old.text;edits=old.edits;mode=old.options.mode;$('useStyles').checked=old.options.useStyles;
       for(const b of document.querySelectorAll('[data-mode]'))press(b,b.dataset.mode===mode);
       selected=-1;showTools();mag=old.mag;update();showPreview();
@@ -531,6 +535,7 @@
     txt.addEventListener('input',clearPrior);
     $('clear').onclick=()=>{clearPrior();txt.value='';update(true);txt.focus()};
     for(const id of ['breaks','limit'])$(id).onchange=()=>{flush();mag=1;update()};
+    $('rhythm').onchange=()=>{flush();sliders();render()};
     $('center').onchange=$('vector').onchange=()=>{flush();render()};
     $('saveGlyph').onclick=saveGlyph;
     $('useStyles').onchange=()=>update(true,true);
@@ -550,7 +555,7 @@
     };
     $('reset').onclick=()=>{
       $('limit').value=0;$('tracking').value=0;$('gutter').value=134;$('margin').value=73;
-      $('center').checked=false;$('vector').checked=true;$('breaks').value='phrase';guide=false;
+      $('rhythm').checked=true;$('center').checked=false;$('vector').checked=true;$('breaks').value='phrase';guide=false;
       press($('guide'),false);paper='rice';
       for(const b of document.querySelectorAll('[data-paper]'))press(b,b.dataset.paper===paper);
       sliders();update(true);

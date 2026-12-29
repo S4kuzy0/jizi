@@ -216,6 +216,47 @@ async function exercise(){
   const count=7310+entries.flatMap(b=>b.pages.flatMap(p=>p.columns)).reduce((n,c)=>n+c.text.replaceAll('·','').length-(c.skip?.length||0),0);
   search('');
   const full=!!q('.bookRow[data-key=zhao]');
+  const opening=$('text').value;
+  assert.ok($('preferMi').checked&&!$('miChoice').hidden);
+  assert.ok($('rhythm').checked);
+  assert.match($('artist').textContent,/米芾/);
+  assert.match($('title').textContent,/蜀素帖/);
+  const menu=()=>new Map([...$('script').options].map(o=>[o.value,o.textContent]));
+  assert.match(menu().get('行书'),/已齐/);
+  assert.match(menu().get('auto'),/行书.*已齐/);
+  const firstScale=q('#inkLayer path').getAttribute('transform');
+  $('rhythm').click();await ready();
+  assert.notEqual(q('#inkLayer path').getAttribute('transform'),firstScale);
+  $('rhythm').click();await ready();assert.equal(q('#inkLayer path').getAttribute('transform'),firstScale);
+  input('清风，明月。𪚥𪚥');await ready();
+  const counts=menu();
+  assert.match(counts.get('行书'),/缺 2 字/);
+  assert.match($('alert').textContent,/缺 2 字/);
+  assert.equal($('alert').querySelectorAll('button').length,1);
+  for(const [script,label] of counts){
+    const missing=Number(label.match(/缺 (\d+) 字/)?.[1]||0);
+    set('script',script);await ready();
+    assert.equal($('inkLayer').childElementCount,6-missing,label);
+    assert.equal(menu().get(script),label);
+  }
+  set('script','行书');await ready();selectBook('shusu');await ready();
+  q('[data-mode=strict]').click();await ready();
+  assert.ok($('miChoice').hidden);
+  assert.equal(6-$('inkLayer').childElementCount,Number(menu().get('行书').match(/缺 (\d+) 字/)[1]));
+  $('clearFilters').click();await ready();
+  q('[data-mode=script]').click();await ready();
+  input('床前明月光，疑是地上霜。举头望明月，低头思故乡。');await ready();
+  assert.match(menu().get('行书'),/缺 1 字/);
+  if(full){
+    $('useStyles').click();await ready();
+    assert.match(menu().get('行书'),/已齐/);
+    $('useStyles').click();await ready();
+  }
+  $('clear').click();await ready();
+  assert.ok([...menu().values()].every(x=>!x.includes('缺')&&!x.includes('已齐')));
+  input(opening);await ready();$('preferMi').click();await ready();search('');
+  assert.equal($('preferMi').checked,false);
+  console.log('通过 · 默认米芾、随帖调距、同体补字、书体菜单预报与切换结果逐项一致');
   assert.equal($('count').textContent,'16 字');
   assert.match($('coverage').textContent,/16 \/ 16/);
   assert.equal($('hits').children.length,16);
