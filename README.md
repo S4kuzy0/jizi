@@ -1,5 +1,7 @@
 # 集字
 
+**简体中文** · [English](README.en.md)
+
 把一句话排成竖写作品，点开每个字就能对照它在原帖里的上下文。选帖、换字、调整章法和导出都在浏览器里完成。下载一个 HTML 文件即可离线使用，无需登录。
 
 **[下载完整版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi.html)** · [下载纯原帖版](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-works.html) · [作品示例与逐字出处](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-samples.zip) · [使用指南](docs/GUIDE.md)
