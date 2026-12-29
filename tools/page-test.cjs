@@ -509,6 +509,7 @@ async function exercise(){
   assert.equal(d.querySelectorAll('.originRow').length,5);
   q('.originRow').click();assert.equal($('modal').open,false);
   $('back').click();$('sources').click();
+  assert.match($('dcontent').textContent,/自动择帖默认优先米芾.*蜀素帖/);
   assert.ok($('dcontent').textContent.includes(count.toLocaleString('zh-CN')));
   set('sourceSearch','趙之謙 篆書','input');
   assert.ok(d.querySelectorAll('.sourceEntry').length>=1);

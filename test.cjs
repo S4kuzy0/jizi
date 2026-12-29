@@ -110,6 +110,15 @@ test('随帖调距收拢等长列尾，保留连写、长短句和手调位置',
     const b=l.items[i-1];
     tiny(a.x-b.x,(a.g.x-b.g.x)*a.k);tiny(a.y-b.y,(a.g.y-b.g.y)*a.k);
   }
+  // A full original line has no adjustable joins. Its companion can
+  // approach it without splitting the original or changing its scale.
+  const pair=plan('六艺俱全美丈夫，画堂终日醉相呼。');
+  const paired=J.layout(pair),loose=J.layout(pair,{rhythm:false});
+  assert.ok(pair.columns[0].slice(1).every(t=>t.linked));
+  assert.ok(spread(paired)<spread(loose));
+  for(let i=0;i<pair.columns[0].length;i++){
+    tiny(paired.items[i].y,loose.items[i].y);tiny(paired.items[i].k,loose.items[i].k);
+  }
   const short=J.layout(plan('山清气爽九秋天，明月。'));
   assert.ok(short.columns[0].maxY>short.columns[1].maxY*2);
   const manual=J.layout(p,{}, {4:{y:22}});

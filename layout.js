@@ -158,15 +158,19 @@
       if(count<3||end===start+1)continue;
       const group=lines.slice(start,end).filter(line=>!line.col.some(p=>p.t.gap));
       if(group.length<2)continue;
-      let sum=0;
+      let sum=0,fixed=0,anchors=0;
       for(const line of group){
         const natural=line.col.map(p=>({...p,adjust:1,moveX:0,moveY:0}));
         line.height=columnLayout(natural,tracking,line.ref,spacing).maxY;
+        line.joins=natural.filter((p,i)=>i&&!p.t.linked).length;
         sum+=line.height;
+        if(!line.joins){fixed+=line.height;anchors++}
       }
+      // A complete manuscript line cannot share any adjustment. Use it
+      // as the reference and distribute the change over the new joins.
+      const target=anchors?fixed/anchors:sum/group.length;
       for(const line of group){
-        const joins=line.col.filter((p,i)=>i&&!p.t.linked).length;
-        if(joins)line.change=clamp((sum/group.length-line.height)*.78/joins,-6,8);
+        if(line.joins)line.change=clamp((target-line.height)*.78/line.joins,-6,8);
       }
     }
   }

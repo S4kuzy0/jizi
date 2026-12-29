@@ -386,7 +386,7 @@
   function sources(){
     const body=open('字帖与出处');
     const count=lib.works.reduce((n,b)=>n+b.rows.length,0);
-    body.append(node('p','收录 '+lib.works.length+' 件原帖、'+count.toLocaleString('zh-CN')+' 个原帖字例。自动择帖先比较整篇在每种书体的覆盖数。同样能写全时，优先集中在同一书家、同一件作品。默认先用主帖，再查同册、同书家，最后查其他书家的同体原帖。可切换到「同书家同书体」或「只用本帖」。行楷、行书、行草、草书与章草分别检索。自动检索在本机完成。'));
+    body.append(node('p','收录 '+lib.works.length+' 件原帖、'+count.toLocaleString('zh-CN')+' 个原帖字例。自动择帖默认优先米芾，条件相同时先选《蜀素帖》。手选书家、书体或主帖时以你的选择为准。取消「米芾优先」后按整篇可取字数择帖。展开「书体」可比较各书体还缺几个字。默认先用主帖，再查同册、同书家，最后查其他书家的同体原帖。可切换到「同书家同书体」或「只用本帖」。行楷、行书、行草、草书与章草分别检索。自动检索在本机完成。'));
     const input=node('input',null,'findSource'),rows=node('div'),message=node('span',null,'hint');
     input.type='search';input.placeholder='查书家、帖名、书体或原文';input.maxLength=120;
     input.id='sourceSearch';input.setAttribute('aria-label',input.placeholder);
