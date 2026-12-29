@@ -1,9 +1,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),z=require('node:zlib');
 const read=(name)=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r\n/g,'\n');
+const readSource=name=>read('src/'+name);
 const load=key=>JSON.parse(z.gunzipSync(fs.readFileSync(path.join(__dirname,'字库',key+'.json.gz'))));
 function library(includeStyles=true){
-  const books=require('./sources.cjs').filter(b=>includeStyles||b.source==='work').map(b=>({...b,...load(b.key)}));
+  const books=require('./src/sources.cjs').filter(b=>includeStyles||b.source==='work').map(b=>({...b,...load(b.key)}));
   return {books,variants:load('variants')};
 }
 function reader(){
@@ -13,13 +14,13 @@ function reader(){
 }
 function bundle(opts={}){
   const data=library(opts.styles!==false);
-  const script=['compose.js','catalog.js','examples.js','layout.js','vector.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','page.js'].map(read).join('\n');
+  const script=['compose.js','catalog.js','examples.js','layout.js','vector.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','page.js'].map(readSource).join('\n');
   new Function(script);
   if(/<\/script/i.test(script))throw Error('脚本标签不应提前结束');
   const encode=txt=>txt.replaceAll('<','\\u003c').replaceAll('>','\\u003e');
   const text=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;');
-  return read('page.html.in').replace('/*styles*/',()=>read('page.css')+'\n'+read('picker.css')+'\n'+read('import.css'))
-    .replace('<!--import-->',()=>read('import.html.in').replace('<!--reader-->',()=>reader()))
+  return readSource('page.html.in').replace('/*styles*/',()=>readSource('page.css')+'\n'+readSource('picker.css')+'\n'+readSource('import.css'))
+    .replace('<!--import-->',()=>readSource('import.html.in').replace('<!--reader-->',()=>reader()))
     .replace('/*scripts*/',()=>script)
     .replace('<!--apache-->',()=>text(read('字库/Apache-2.0.txt')+'\n\nPDF.js 6.5.438\n'+read('vendor/pdfjs/LICENSE.txt')+'\n'+read('vendor/pdfjs/NOTICES.txt')))
     .replace('<!--data-->',()=>encode(JSON.stringify(data)));

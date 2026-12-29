@@ -46,12 +46,12 @@
 
 ### 试一例
 
-共 1,281 条内置例句。1,057 条可用原帖集齐，其中 14 条会向其他书家借用同体原字。另有 224 条注明整篇字库，点击后切换到对应字库。四字题字 418 条，20 字以上的长段 131 条。可[下载全部 46 幅 SVG、48 张 PNG、46 份逐字出处与导入练习](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-samples.zip)，或先看[书体总览](docs/scripts.png)。
+共 1,281 条内置例句。1,057 条可用原帖集齐，其中 14 条会向其他书家借用同体原字。另有 224 条注明整篇字库，点击后切换到对应字库。四字题字 418 条，20 字以上的长段 131 条。可[下载全部 46 幅 SVG、48 张 PNG、46 份逐字出处与导入练习](https://github.com/S4kuzy0/jizi/releases/latest/download/jizi-samples.zip)，或先看[书体总览](scripts.png)。
 
 | 题字 | 取字结果 |
 | --- | --- |
 | 山茶花 | 取消「米芾优先」后，自动选赵孟頫《致中峰和尚尺牍》第十一札的「茶、花」，从第十札取「山」。三字同册行书。第二札也有「山」，因属草书而排除。|
-| 空山新雨后，天气晚来秋。明月松间照，清泉石上流。 | 直接粘贴题字，默认取米芾《蜀素帖》15 字，从赵孟頫的行书补 5 字。「试一例」另有以赵孟頫为主帖的写法。[看逐字清单](docs/wangwei.json) |
+| 空山新雨后，天气晚来秋。明月松间照，清泉石上流。 | 直接粘贴题字，默认取米芾《蜀素帖》15 字，从赵孟頫的行书补 5 字。「试一例」另有以赵孟頫为主帖的写法。[看逐字清单](wangwei.json) |
 | 床前明月光，疑是地上霜。举头望明月，低头思故乡。 | 默认从行书原帖取到 19 字。完整版勾选「用同体字库补缺」后可补「举」，书体菜单随即显示「已齐」。 |
 | 清风著书 | 取消「米芾优先」后可从苏轼《养生论》取齐。选隶书则用何绍基《临西狭颂》的「清風」接《隶书七言联》的「著書」，各自保留原行的两字关系。 |
 | 天地玄黄 | 选行草用赵孟頫《行草书千字文》，选章草用赵雍《草书千文》。输入同样的四字即可比较。 |
@@ -211,7 +211,7 @@
 
 ## 字库和字形索引
 
-完整版的 15 款字库来自 [Chinese Calligraphy Dataset](https://github.com/zhuojg/chinese-calligraphy-dataset) 与 [calligraphy-community 固定版本](https://github.com/neil-zt/calligraphy-community/tree/f098221767ccf46a56dfde325c60563de1f11f1d)，每类每个目录最多取两例，转成透明字图。合计 104,145 例。作者和书体沿用数据集的风格标签，无法据此认定单字出自某件作品。图像来源和使用限制见[第三方素材与许可](THIRD_PARTY.md)。
+完整版的 15 款字库来自 [Chinese Calligraphy Dataset](https://github.com/zhuojg/chinese-calligraphy-dataset) 与 [calligraphy-community 固定版本](https://github.com/neil-zt/calligraphy-community/tree/f098221767ccf46a56dfde325c60563de1f11f1d)，每类每个目录最多取两例，转成透明字图。合计 104,145 例。作者和书体沿用数据集的风格标签，无法据此认定单字出自某件作品。图像来源和使用限制见[第三方素材与许可](../THIRD_PARTY.md)。
 
 | 字库风格标签 | 字例 |
 | --- | ---: |
@@ -231,7 +231,7 @@
 | 金农款隶书 | 6,905 |
 | 伊秉绶款隶书 | 5,628 |
 
-简繁索引由 [opencc-js](https://github.com/nk2028/opencc-js) 所带 [opencc-data](https://github.com/nk2028/opencc-data) 转出，另加异体、字义和个别字库图号的人工校对。字库与字典数据的许可见 [Apache License 2.0](字库/Apache-2.0.txt)。数据已转换，构建工具及页面不会上传输入文字。
+简繁索引由 [opencc-js](https://github.com/nk2028/opencc-js) 所带 [opencc-data](https://github.com/nk2028/opencc-data) 转出，另加异体、字义和个别字库图号的人工校对。字库与字典数据的许可见 [Apache License 2.0](../字库/Apache-2.0.txt)。数据已转换，构建工具及页面不会上传输入文字。
 
 ## 本地构建和验证
 
@@ -259,17 +259,17 @@ node tools/svg-pack.cjs svg-library
 
 示例生成器会跳过完全相同的文件并保护已有异版，另存到新目录可用 `node tools/sample.cjs 新目录`。需要文档版书体总览时可运行 `node tools/sample.cjs 预览 --overview`。
 
-`node build.cjs --works` 生成只带 103 件原帖的精简版。`node build.cjs --out=目标路径` 可指定新的 HTML 位置。页面模板 `page.html.in` 与脚本、样式由构建脚本合并，独立单文件的运行不依赖其他项目。
+`node build.cjs --works` 生成只带 103 件原帖的精简版。`node build.cjs --out=目标路径` 可指定新的 HTML 位置。[页面模板](../src/page.html.in)与脚本、样式由[构建脚本](../build.cjs)合并，独立单文件的运行不依赖其他项目。
 
 ### PDF 离线读取
 
-页面内置 [Mozilla PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) 的模块、工作线程、字形映射、标准字体与图像解码资源，只在选取 PDF 后加载。相关许可见 [Apache-2.0](vendor/pdfjs/LICENSE.txt) 及[各组件声明](vendor/pdfjs/NOTICES.txt)。图片导入和校字不需要 PDF 模块。
+页面内置 [Mozilla PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) 的模块、工作线程、字形映射、标准字体与图像解码资源，只在选取 PDF 后加载。相关许可见 [Apache-2.0](../vendor/pdfjs/LICENSE.txt) 及[各组件声明](../vendor/pdfjs/NOTICES.txt)。图片导入和校字不需要 PDF 模块。
 
 日常构建直接从 `vendor/pdfjs` 读取。若需重新生成资源，可在工作盘用 `npm pack pdfjs-dist@6.5.438 --ignore-scripts` 取得固定分发包。核对压缩包 SHA-256 为 `7461AEFCD27C4EF0DD76F9CA5760F09466EB6B3F934432670C12132E7B3D6FAA` 后解压。另下载 [Liberation Fonts 2.1.5](https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz)，压缩包 SHA-256 为 `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`。本项目使用其中的四份 Liberation Sans 字体及 SIL Open Font License 1.1。将两个解压目录作为参数运行 `node tools/pdf-assets.cjs 解压位置/package 解压位置/liberation-fonts-ttf-2.1.5`。脚本会核对字体和许可文件的哈希值。
 
 ## 从原图再制
 
-若只改版面或选择逻辑，可跳过本节。复现原始取字时，在独立工作目录放好表内 57 份原图（同册作品可共用一份 PDF），文件名见 [prepare.py](tools/prepare.py) 和 [works.json](tools/works.json)。整篇字库使用 [固定提交的 ZIP](https://codeload.github.com/neil-zt/calligraphy-community/zip/f098221767ccf46a56dfde325c60563de1f11f1d)，命名为 `data.zip`。脚本会先核对所有输入的 SHA-256，再创建新的中间目录。已验证的 Python PDF 读取器为 pypdf 6.18.1，Python 需 3.11 或更高。
+若只改版面或选择逻辑，可跳过本节。复现原始取字时，在独立工作目录放好表内 57 份原图（同册作品可共用一份 PDF），文件名见 [prepare.py](../tools/prepare.py) 和 [works.json](../tools/works.json)。整篇字库使用 [固定提交的 ZIP](https://codeload.github.com/neil-zt/calligraphy-community/zip/f098221767ccf46a56dfde325c60563de1f11f1d)，命名为 `data.zip`。脚本会先核对所有输入的 SHA-256，再创建新的中间目录。已验证的 Python PDF 读取器为 pypdf 6.18.1，Python 需 3.11 或更高。
 
 ```sh
 python -m pip install pypdf==6.18.1
@@ -278,4 +278,4 @@ node tools/extract.cjs work work
 node tools/pack.cjs work all 再制
 ```
 
-只核对原帖时在第一条 Python 取字命令后加 `--works` 并将最后一行的 `all` 改为 `works`。比对再制目录和 `字库` 的散列后再决定是否采用。原图不随仓库分发。新增图版用 [shelf.cjs](tools/shelf.cjs) 和 [works.json](tools/works.json) 登记选段、校对和裁切边界。字库分组见 [collections.json](collections.json)。字例坐标、分列和人工复核参数见 [lines.txt](tools/lines.txt)、[plates.txt](tools/plates.txt)、[plates.cjs](tools/plates.cjs) 与 [review.json](tools/review.json)。
+只核对原帖时在第一条 Python 取字命令后加 `--works` 并将最后一行的 `all` 改为 `works`。比对再制目录和 `字库` 的散列后再决定是否采用。原图不随仓库分发。新增图版用 [shelf.cjs](../tools/shelf.cjs) 和 [works.json](../tools/works.json) 登记选段、校对和裁切边界。字库分组见 [collections.json](../src/collections.json)。字例坐标、分列和人工复核参数见 [lines.txt](../tools/lines.txt)、[plates.txt](../tools/plates.txt)、[plates.cjs](../tools/plates.cjs) 与 [review.json](../tools/review.json)。

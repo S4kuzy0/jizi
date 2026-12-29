@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {crc32,inflateSync}=require('node:zlib');
 const {library,bundle}=require('./build.cjs');
-require('./compose.js');require('./catalog.js');require('./examples.js');require('./layout.js');require('./vector.js');require('./render.js');
+require('./src/compose.js');require('./src/catalog.js');require('./src/examples.js');require('./src/layout.js');require('./src/vector.js');require('./src/render.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const plan=(s,options,edits)=>J.compose(lib,s,options,edits);
 const coveragePlan=(s,options,edits)=>plan(s,{...options,preferMi:false},edits);
@@ -730,7 +730,7 @@ test('单文件含数据、样式与脚本，无运行时联网请求',()=>{
   assert.equal(library(false).books.length,lib.works.length);
 });
 
-require('./ink.js');require('./book-files.js');require('./personal.js');
+require('./src/ink.js');require('./src/book-files.js');require('./src/personal.js');
 
 test('导入释文按原行或正文字数分列，跳位不吞字，PDF 页码可分段选择',()=>{
   const {lines}=J.scan;

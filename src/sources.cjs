@@ -14,7 +14,7 @@ function letter(key,number,leaf,title,script,record,unit){
 }
 const community='https://github.com/neil-zt/calligraphy-community';
 const styles=require('./collections.json');
-const additions=require('./tools/works.json').map(b=>{
+const additions=require('../tools/works.json').map(b=>{
   const {key,name,script,unit,artist,record,filename,album,leaf,note,rubbing}=b;
   const label=filename.replace(/^NPM-.{2}\d+_/,'').replace(/\.pdf$/,'').replaceAll('_',' ');
   return {key,name,script,unit,artist,source:'work',album,leaf,note,

@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path');
 const {createCanvas,loadImage,Path2D}=require('@napi-rs/canvas');
 const {library}=require('../build.cjs');
-require('../compose.js');require('../examples.js');require('../layout.js');require('../vector.js');require('../render.js');
-require('../ink.js');require('../book-files.js');
+require('../src/compose.js');require('../src/examples.js');require('../src/layout.js');require('../src/vector.js');require('../src/render.js');
+require('../src/ink.js');require('../src/book-files.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const paint=J.renderer({create:createCanvas,load:loadImage,Path:Path2D});
 const dir=path.resolve(process.argv[2]||path.join(__dirname,'..','示例'));

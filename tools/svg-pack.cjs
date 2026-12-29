@@ -3,8 +3,8 @@
 // Only the built-in library is read. No browser state or personal books are used.
 const fs=require('node:fs'),path=require('node:path'),z=require('node:zlib');
 const {library}=require('../build.cjs');
-require('../compose.js');
-require('../vector.js');
+require('../src/compose.js');
+require('../src/vector.js');
 const J=globalThis.Jizi;
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8').replace(/\r\n/g,'\n');
 
@@ -131,7 +131,7 @@ function* contents(groups,real,sample){
   const start=Date.now(),dirs=new Set();
   let count=0;
   yield ['使用说明与来源.txt',notes(books,real,total,sample)];
-  yield real?['图版署名.md',read('图版署名.md')]:['Apache-2.0.txt',read('字库/Apache-2.0.txt')];
+  yield real?['图版署名.md',read('docs/图版署名.md')]:['Apache-2.0.txt',read('字库/Apache-2.0.txt')];
   for(const b of books){
     let dir=[b.script,b.artist,b.name].map(component).join('/');
     if(dirs.has(dir))dir+='（'+component(b.key)+'）';

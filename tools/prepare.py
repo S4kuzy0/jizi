@@ -35,7 +35,7 @@ SOURCES = [
 ADDITIONS = json.loads(Path(__file__).with_name("works.json").read_text(encoding="utf-8"))
 STYLES = ("data.zip", "BDA7ED6E67CE32074A7FE5B1B8F2243CA79DD7BB51CE2D74FACA0D7C358C95F2")
 GROUPS = [row[3] for row in json.loads(
-    (Path(__file__).resolve().parent.parent / "collections.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parent.parent / "src" / "collections.json").read_text(encoding="utf-8")
 )]
 
 

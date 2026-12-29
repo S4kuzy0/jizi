@@ -32,7 +32,7 @@ function png(w,h,buf,mono){
     pack('tRNS',Buffer.from(entries.map(i=>Math.round(i/levels*255)))),
     pack('IDAT',z.deflateSync(data,{level:8})),pack('IEND')]).toString('base64');
 }
-require('../ink.js');
+require('../src/ink.js');
 const {metrics}=globalThis.Jizi.scan;
 function record(g,slot,mono=false){
   const {ch,x,y,w,h,order,buf}=g;
@@ -60,7 +60,7 @@ function manuscripts(){
 // the source work of an individual glyph. Keep its rows out of manuscript counts.
 async function styles(){
   const listed=JSON.parse(fs.readFileSync(path.join(root,'fallback.json'),'utf8'));
-  const keys=require('../sources.cjs').filter(b=>b.source==='style').map(b=>b.key), ctx=createCanvas(512,512).getContext('2d');
+  const keys=require('../src/sources.cjs').filter(b=>b.source==='style').map(b=>b.key), ctx=createCanvas(512,512).getContext('2d');
   for(let j=0;j<keys.length;j++){
     const data={lines:[],rows:[]};
     for(const [ch,k,name] of listed){
