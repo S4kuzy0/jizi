@@ -173,8 +173,9 @@
   }
   const esc=s=>String(s).replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'\uFFFD')
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-  function svg(w,h,title,info,body){
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">\n'+
+  function svg(w,h,title,info,body,cm){
+    const size=cm?[''+cm[0]+'cm',''+cm[1]+'cm']:[w,h];
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+size[0]+'" height="'+size[1]+'" viewBox="0 0 '+w+' '+h+'">\n'+
       '<title>'+esc(title)+'</title>\n<metadata>'+esc(JSON.stringify(info))+'</metadata>\n'+body+'</svg>\n';
   }
   function glyphSVG(g,{d,opacity}){
@@ -189,31 +190,51 @@
   // Same placement as the raster version, with one editable path per glyph.
   function* vectorMarks(layout,paths){
     const scale=x=>Number(x.toFixed(7));
-    for(const {g,x,y,w,h,t,column,opacity} of layout.items)if(g){
+    const rotate=({angle,x,y,w,h})=>angle?'rotate('+scale(angle)+' '+scale(x+w/2)+' '+scale(y+h/2)+') ':'';
+    for(const p of layout.items.concat(layout.extra?.filter(p=>p.layer==='sign')||[]))if(p.g){
+      const {g,x,y,w,h,t,column,opacity}=p;
       const outline=paths.get(g.id);
       if(!outline)throw Error('未找到「'+t.ch+'」的矢量字形。');
-      yield {column,index:t.index,d:outline.d,opacity:(opacity??1)*outline.opacity,
-        transform:'translate('+scale(x)+' '+scale(y)+') scale('+scale(w/g.w)+' '+scale(h/g.h)+')'};
+      yield {column:p.layer||column,index:t.index,d:outline.d,opacity:(opacity??1)*outline.opacity,
+        transform:rotate(p)+'translate('+scale(x)+' '+scale(y)+') scale('+scale(w/g.w)+' '+scale(h/g.h)+')'};
+    }
+    for(const seal of layout.seals||[]){
+      yield {column:seal.key,index:0,color:seal.color,d:J.sealPath(seal,paths),opacity:1,
+        transform:rotate(seal)+'translate('+scale(seal.x)+' '+scale(seal.y)+')'};
     }
   }
-  function sheetSVG(plan,layout,paths){
+  function sheetSVG(plan,layout,paths,opts={}){
     let last=null,body='';
+    const {art,w,h}=layout;
+    if(opts.paper&&opts.paper!=='clear'){
+      const fill=J.paperColor(opts.paper);
+      body+='<g id="paper">';
+      if(art?.mat)body+='<path fill="'+art.d.mat+'" d="'+art.mat+'"/>';
+      for(const region of art?.paper||['M0 0H'+w+'V'+h+'H0Z'])body+='<path fill="'+fill+'" d="'+region+'"/>';
+      body+='</g>\n';
+    }
     for(const m of vectorMarks(layout,paths)){
       if(last!==m.column){
         if(last!==null)body+='</g>\n';
         last=m.column;
-        body+='<g id="column-'+(last+1)+'">\n';
+        body+='<g id="'+(typeof last==='number'?'column-'+(last+1):'layer-'+last)+'">\n';
       }
-      body+='<path id="char-'+(m.index+1)+'" fill="#24201b" fill-rule="evenodd" opacity="'+m.opacity+
+      const group=typeof last==='number'?'char':last;
+      body+='<path id="'+group+'-'+(m.index+1)+'" fill="'+(m.color||'#24201b')+'" fill-rule="evenodd" opacity="'+m.opacity+
         '" transform="'+m.transform+'" d="'+esc(m.d)+'"/>\n';
     }
     if(last!==null)body+='</g>\n';
     const info=J.evidence(plan,layout);
+    if(opts.paper)info.paperColor=opts.paper;
+    for(const layer of info.additions||[])for(const item of layer.characters){
+      const ink=paths.get(item.reference);
+      if(ink)item.inkOpacity=ink.opacity;
+    }
     for(const item of info.characters)if(item.reference){
       item.inkOpacity=paths.get(item.reference).opacity;
     }
     info.credit='矢量描摹。'+info.credit;
-    return svg(layout.w,layout.h,'集字 · '+plan.tokens.map(t=>t.ch).join(''),info,body);
+    return svg(layout.w,layout.h,'集字 · '+plan.tokens.map(t=>t.ch).join(''),info,body,art?.cm);
   }
   Object.assign(J,{traceInk,glyphSVG,sheetSVG,vectorMarks});
 })(globalThis.Jizi);

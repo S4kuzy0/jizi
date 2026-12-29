@@ -18,7 +18,8 @@
     $('error').textContent='未能完成排字。'+err.message;
     console.error(err);
   }
-  let picker,prior;
+  let picker,prior,studio,importer;
+  let design=J.design(),strategy='auto',edition=0;
   const sourceNames={primary:'本帖',other:'同书家同书体借字',peer:'同书体借字',style:'整篇字库',missing:'缺字'};
   const sourceName=t=>t.kind==='style'&&plan.supplement?'同体字库补字':t.sameAlbum?'同册同体借字':sourceNames[t.kind];
   const short={chibi:'赤壁赋',shitie:'诗帖',luoshen:'洛神赋',qian:'千字文',letter:'十一札',letter2:'二札',letter8:'八札',letter10:'十札',lanting:'兰亭序',shusu:'蜀素帖',ting:'黄庭经',yong:'草书千文',xi:'西狭颂',lian:'七言联',he:'何款',zhao:'赵款',mi:'米款',wang:'王款'};
@@ -30,11 +31,42 @@
     load(url){const im=new Image();im.src=url;return im.decode().then(()=>im)}
   });
   const config=()=>({
+    strategy,edition,manner:$('manner').value,format:design.format,
     preferMi:$('preferMi').checked,rhythm:$('rhythm').checked,
     mode,useStyles:mode==='script'&&$('useStyles').checked,book:picker.key,artist:$('hand').value,script:$('script').value,limit:+$('limit').value,breaks:$('breaks').value,
     alignment:$('center').checked?'center':'top',gutterOffset:+$('gutter').value-134,
     tracking:+$('tracking').value,margin:+$('margin').value
   });
+  function read(){
+    return {text:txt.value,options:config(),design,edits,paper,vector:$('vector').checked,
+      restored:!!$('restored')?.checked};
+  }
+  function paintChoice(next){
+    paper=next;
+    for(const b of document.querySelectorAll('[data-paper]'))press(b,b.dataset.paper===paper);
+  }
+  function apply(work,history=false){
+    const o=work.options;
+    const keepPanel=history&&studio.paper,i=selected;
+    const keepDetail=history&&i>=0&&txt.value===work.text;
+    clearPrior();txt.value=work.text;mode=o.mode;design=work.design;strategy=o.strategy;edition=o.edition;
+    $('preferMi').checked=o.preferMi;$('useStyles').checked=o.useStyles;picker.setSource(o.book,o);
+    for(const [id,val] of Object.entries({manner:o.manner,limit:o.limit,breaks:o.breaks,tracking:o.tracking,
+      margin:o.margin,gutter:o.gutterOffset+134}))$(id).value=val;
+    $('rhythm').checked=o.rhythm;$('center').checked=o.alignment==='center';$('vector').checked=work.vector;
+    if($('restored')){$('restored').checked=work.restored;renderer.setRestoration(work.restored)}
+    for(const b of document.querySelectorAll('[data-mode]'))press(b,b.dataset.mode===mode);
+    paintChoice(work.paper);
+    edits=work.edits;selected=keepDetail?i:-1;mag=1;
+    if(!keepDetail){showTools();studio.showTab(keepPanel)}
+    sliders();update();
+    if(!history)showPreview();
+  }
+  function adorn(work){
+    const reflow=design.format!==work.design.format;
+    design=work.design;paintChoice(work.paper);
+    if(reflow){mag=1;update()}else render();
+  }
   // Leave original strips alone. Only trace book and variant thumbnails
   // that enter the viewport, including while scrolling a long sample list.
   const thumbs=new Map();
@@ -117,6 +149,8 @@
       el.setAttribute('aria-label','第 '+(index+1)+' 字 '+ch+'，'+sourceName(p.t)+' '+(g?.book.name||''));
       el.title=ch+' · '+(g?.book.name||'此范围缺字')+'　点击查看';
       el.dataset.i=index;
+      if(p.angle)el.style.transform='rotate('+p.angle+'deg)';
+      if(edits[index]?.locked){el.dataset.locked='true';el.title+=' · 已锁定'}
       const dh=Math.min(12,Math.max(0,(42-p.h)/2)),dw=Math.min(13,Math.max(0,(58-p.w)/2));
       Object.assign(el.style,{left:100*(p.x-dw)/geometry.w+'%',top:100*(p.y-dh)/geometry.h+'%',
         width:100*(p.w+2*dw)/geometry.w+'%',height:100*(p.h+2*dh)/geometry.h+'%'});
@@ -195,6 +229,7 @@
     if(paths)for(const m of J.vectorMarks(layout,paths)){
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');
       path.setAttribute('d',m.d);
+      if(m.color)path.setAttribute('fill',m.color);
       path.setAttribute('opacity',m.opacity);
       path.setAttribute('transform',m.transform);
       fragment.append(path);
@@ -206,8 +241,9 @@
     sheet.setAttribute('aria-busy','true');
     const current=++request,vector=$('vector').checked;
     try{
-      const layout=geometry=J.layout(plan,config(),edits);
+      const layout=geometry=J.paperLayout(lib,plan,config(),edits,design);
       summary();sizeSheet(restart);touchTargets();
+      studio.reflect(plan,layout);
       clearTimeout(resizeTimer);
       const scale=previewScale();
       const paths=vector?await renderer.outlines(layout,()=>current!==request):null;
@@ -218,6 +254,7 @@
       $('view').replaceWith(canvas);
       displayInk(layout,paths);
       sheet.classList.toggle('transparent',paper==='clear');
+      sheet.classList.toggle('cutPaper',!!layout.art&&!layout.art.mat&&['fan','couplet'].includes(design.format));
       $('error').hidden=true;sheet.setAttribute('aria-busy','false');
     }catch(e){if(current===request)fail(e)}
   }
@@ -246,14 +283,25 @@
       $('count').textContent='超过 1,600 字符';
       for(const o of $('script').options)o.title=o.textContent=o.value==='auto'?'自动':o.value;
       $('coverage').textContent=$('coverage').title='';$('alert').hidden=true;
-      $('export').disabled=$('showList').disabled=true;
+      $('export').disabled=$('showList').disabled=$('compare').disabled=$('remix').disabled=true;
       sheet.setAttribute('aria-busy','false');return;
     }
     sheet.setAttribute('aria-busy','true');
     try{
-      if(restart){mag=1;selected=-1;edits=keep?retained():{};showTools()}
+      if(restart){
+        const same=plan&&plan.tokens.map(t=>t.ch).join('')===J.parse(txt.value,config()).flat().map(t=>t.ch).join('');
+        mag=1;selected=-1;
+        edits=keep?retained():same?Object.fromEntries(Object.entries(edits).filter(([,e])=>e.locked)):{};
+        if(!keep&&!same)edition=0;
+        showTools();
+      }
       plan=J.compose(lib,txt.value,config(),edits);
-      for(const [i,e] of Object.entries(edits))if(e.id&&plan.tokens[i]?.g?.id!==e.id)delete edits[i];
+      let removed=0;
+      for(const [i,e] of Object.entries(edits))if(e.id&&plan.tokens[i]?.g?.id!==e.id){
+        if(e.locked)removed++;
+        delete edits[i];
+      }
+      if(removed)studio.message(removed+' 个锁定字不在当前取字范围内，已解除。可以撤销。');
       if(selected>=0)detail();
       return render(restart);
     }catch(e){fail(e)}
@@ -266,7 +314,7 @@
   }
   function flush(){if(timer)update(true,true);return !tooLong&&plan.tokens.length>0}
   function sliders(){
-    for(const el of document.querySelectorAll('input[type=range]')){
+    for(const el of document.querySelectorAll('.sliders input[type=range]')){
       const v=+el.value,offset={gutter:134,margin:73,size:100}[el.id]||0;
       const d=v-offset;
       const natural=$('rhythm').checked&&(el.id==='tracking'||el.id==='gutter')?'随帖':'原值';
@@ -279,7 +327,7 @@
     if(window.matchMedia('(max-width:780px)').matches)document.body.scrollTop=0;
   }
   function showTools(){
-    $('detail').hidden=true;$('mainTools').hidden=false;
+    $('detail').hidden=true;$('mainTools').hidden=false;studio?.showTab(false);
   }
   function leave(){
     selected=-1;showTools();highlight();summary();
@@ -303,7 +351,7 @@
     const {g,allowed,alternatives}=t,adjust=edits[selected]||{};
     $('glyphTitle').textContent='「'+t.ch+'」'+(g&&(g.real||g.form!==g.ch)&&g.form!==t.ch?' 取「'+g.form+'」':'');
     $('at').textContent=(selected+1)+' / '+plan.tokens.length;
-    $('which').textContent=sourceName(t)+(adjust.id?' · 已选定':'');
+    $('which').textContent=sourceName(t)+(adjust.locked?' · 已锁定':adjust.id?' · 已选定':'');
     $('prev').disabled=!selected;$('next').disabled=selected===plan.tokens.length-1;
     const origin=$('origin'),options=$('choices');
     origin.replaceChildren();options.replaceChildren();$('nudge').hidden=$('saveGlyph').hidden=!g;
@@ -364,10 +412,10 @@
     const desc=[allowed.length+' 个字例',t.linked?'承接上字原位':'',t.uncertain?'留意简繁字义':''].filter(Boolean);
     $('choiceHint').textContent=g?desc.join(' · '):'当前范围没有候选';
     $('size').value=Math.round(100*(adjust.size||1));$('moveX').value=adjust.x||0;$('moveY').value=adjust.y||0;
-    sliders();
+    sliders();studio.detail();
   }
   function open(title){
-    dialog.classList.remove('exampleDialog');
+    dialog.classList.remove('exampleDialog','wideFolio');
     $('dtitle').textContent=title;
     const body=$('dcontent');body.replaceChildren();
     if(!dialog.open)dialog.showModal();
@@ -424,6 +472,7 @@
   function list(){
     if(!flush())return;const body=open('逐字出处');
     const b=plan.main;
+    if(geometry.art?.layers.length)body.append(node('p','以下为正文。款印的逐字出处随「导出作品 → 出处清单」一并保存。'));
     body.append(node('p',(b?(b.real?'主帖 '+b.artist+' · '+b.script:b.name+' · 字库')+'。':'')+'按原文次序排列。选一行即可看图或换字。'));
     for(const t of plan.tokens){
       const {g}=t;
@@ -453,12 +502,19 @@
   }
   function exporting(){
     if(!flush())return;
-    const held=plan,layout=geometry,vector=$('vector').checked;
+    const held=plan,layout=geometry;
     const body=open('导出作品'),s=plan.stats;
     const stem='集字-'+plan.tokens.map(t=>t.ch).filter(c=>/^\p{Script=Han}$/u.test(c)).slice(0,12).join('');
     const scale=Math.min(4,12600/geometry.w,12600/geometry.h,Math.sqrt(36e6/geometry.w/geometry.h));
-    body.append(node('p','SVG 透明底，每字一条可编辑路径，按列分组。'),
-      node('p','PNG 按当前'+(vector?'矢量字':'原字图')+'生成，'+Math.ceil(geometry.w*scale)+' × '+Math.ceil(geometry.h*scale)+' 像素。所有格式均不含行轴、选框和缺字提示。'));
+    body.append(node('p','「矢量 SVG」为透明底，正文逐字可编辑，按列分组。'),
+      node('p','PNG 由矢量轮廓生成，'+Math.ceil(geometry.w*scale)+' × '+Math.ceil(geometry.h*scale)+' 像素。所有格式均不含行轴、选框和缺字提示。'));
+    if(!$('vector').checked)body.append(node('p','当前在对照原字图。导出将使用矢量轮廓。'));
+    if(layout.art){
+      const {cm,layers,problems}=layout.art;
+      if(cm)body.append(node('p','成品尺寸 '+cm.join(' × ')+' 厘米。SVG 按实际尺寸保存。'));
+      if(layers.length)body.append(node('p','已排入的款印随正文导出，取字出处见清单。'));
+      if(problems.length)body.append(node('p',problems.join('　'),'missing'));
+    }
     if(s.peer)body.append(node('p',s.peer+' 字来自其他书家的'+held.main.script+'原帖。可一并保存「逐字出处」核对。'));
     if(s.style)body.append(node('p','其中 '+s.style+' 字来自'+(held.supplement||held.main).name+'字库，未核定原帖。','missing'));
     if(s.missing)body.append(node('p','有 '+s.missing+' 处缺字，导出时保留空位。可返回修改取字范围。','missing'));
@@ -467,28 +523,30 @@
       const all=row.querySelectorAll('button');all.forEach(b=>b.disabled=true);
       try{
         status.textContent='正在准备图像…';
-        if(type==='svg'){
+        if(type==='svg'||type==='paperSVG'){
           const paths=await renderer.outlines(layout);
-          save(stem+'.svg',svgBlob(J.sheetSVG(held,layout,paths)));
-          status.textContent='已生成透明 SVG，可在矢量编辑器中逐字调整。';
+          const covered=type==='paperSVG';
+          save(stem+(covered?'-纸本':'')+'.svg',svgBlob(J.sheetSVG(held,layout,paths,{paper:covered?paper:'clear'})));
+          status.textContent=covered?'已生成带纸色的 SVG。':'已生成透明 SVG，可在矢量编辑器中逐字调整。';
           return;
         }
-        const c=await renderer.draw(layout,{scale:4,paper:type,vector});
+        const c=await renderer.draw(layout,{scale:4,paper:type,vector:true});
         const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
         if(!blob)throw Error('图像未能生成');
-        const bytes=J.creditPNG(new Uint8Array(await blob.arrayBuffer()),(vector?'矢量描摹。':'')+J.attribution(held));
+        const bytes=J.creditPNG(new Uint8Array(await blob.arrayBuffer()),'矢量描摹。'+J.attribution(held)+J.layerCredit(layout));
         save(stem+(type==='clear'?'-透明':'')+'.png',new Blob([bytes],{type:'image/png'}));
         status.textContent='已生成 PNG。浏览器将保存到下载目录。';
       }catch(e){status.textContent='导出失败。'+e.message}
       finally{all.forEach(b=>b.disabled=false)}
     }
     if(s.missing<plan.tokens.length){
-      row.append(button('矢量 SVG',()=>output('svg'),vector?'accent':'outline'));
-      if(paper!=='clear')row.append(button('纸本 PNG',()=>output(paper),vector?'outline':'accent'));
-      row.append(button('透明 PNG',()=>output('clear'),!vector&&paper==='clear'?'accent':'outline'));
+      row.append(button('矢量 SVG',()=>output('svg'),'accent'));
+      if(paper!=='clear'&&(layout.art||paper.startsWith('#')))row.append(button('纸本 SVG',()=>output('paperSVG'),'outline'));
+      if(paper!=='clear')row.append(button('纸本 PNG',()=>output(paper),'outline'));
+      row.append(button('透明 PNG',()=>output('clear'),'outline'));
     }
     row.append(button('出处清单',()=>{
-      const data=J.evidence(held,layout);
+      const data={...J.evidence(held,layout),paperColor:paper};
       save(stem+'-出处.json',new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'}));
       status.textContent='已生成逐字出处与图版坐标。';
     },'outline'));
@@ -515,9 +573,19 @@
   function bind(){
     for(let n=1;n<=28;n++)$('limit').append(opt(n,n+' 字'));
     picker=J.picker(lib,{$,node,button,picture,opt,open,dialog,config,chooseSample,showPreview,update,flush,txt});
-    J.importer({$,node,button,opt,save,lib,index:()=>picker.index,
+    importer=J.importer({$,node,button,opt,save,lib,index:()=>picker.index,
       choose:key=>{picker.setSource(key,{});update(true);showPreview()},
-      trial:chooseSample,strip:picker.strip,changed:refreshBooks});
+      trial:chooseSample,strip:picker.strip,changed:refreshBooks,
+      backToText:({ch},book,temporary)=>{
+        const word=plan.tokens.find(t=>t.ch===ch);
+        const filled=word?.g?.real;
+        const note=filled?'已返回原句，「'+ch+'」已有原帖字形。':'已收入书架。请核对「'+ch+'」的书体、署名和取字范围。';
+        studio.message(note+(temporary?'本次临时导入，请导出字帖备份。':''),7000);
+        if(word)choose(word.index);
+      }});
+    studio=J.studio({$,node,button,picture,press,open,dialog,save,lib,renderer,read,apply,flush,
+      view:()=>({typing,tooLong,plan,geometry,selected,edits}),choose,update,leave,detail,adorn,
+      showPreview,importFor:target=>importer.open(target)});
     const logoBook=lib.works.find(b=>b.ids.has('集')&&b.ids.has('字'));
     const logo=['集','字'].map(ch=>lib.lookup.get(ch)?.find(g=>g.book===logoBook));
     if(logo.every(Boolean))$('logo').replaceChildren(...logo.map(picture));
@@ -528,6 +596,7 @@
       if(!prior)return;
       const old=prior;clearPrior();
       $('preferMi').checked=old.options.preferMi;picker.setSource(old.options.book,old.options);
+      strategy=old.options.strategy;edition=old.options.edition;
       txt.value=old.text;edits=old.edits;mode=old.options.mode;$('useStyles').checked=old.options.useStyles;
       for(const b of document.querySelectorAll('[data-mode]'))press(b,b.dataset.mode===mode);
       selected=-1;showTools();mag=old.mag;update();showPreview();
@@ -535,6 +604,7 @@
     txt.addEventListener('input',clearPrior);
     $('clear').onclick=()=>{clearPrior();txt.value='';update(true);txt.focus()};
     for(const id of ['breaks','limit'])$(id).onchange=()=>{flush();mag=1;update()};
+    $('manner').onchange=()=>{flush();render()};
     $('rhythm').onchange=()=>{flush();sliders();render()};
     $('center').onchange=$('vector').onchange=()=>{flush();render()};
     $('saveGlyph').onclick=saveGlyph;
@@ -556,6 +626,7 @@
     $('reset').onclick=()=>{
       $('limit').value=0;$('tracking').value=0;$('gutter').value=134;$('margin').value=73;
       $('rhythm').checked=true;$('center').checked=false;$('vector').checked=true;$('breaks').value='phrase';guide=false;
+      $('manner').value='natural';edition=0;design=J.design();edits={};
       press($('guide'),false);paper='rice';
       for(const b of document.querySelectorAll('[data-paper]'))press(b,b.dataset.paper===paper);
       sliders();update(true);

@@ -9,12 +9,15 @@ const html=readFileSync(process.argv[2]||join(__dirname,'..','集字.html'),'utf
 const marker='id="catalog">',start=html.indexOf(marker)+marker.length;
 const end=html.indexOf('</script>',start),code=html.slice(html.indexOf('<script>',end)+8,html.lastIndexOf('</script>'));
 assert.ok(start>marker.length&&end>start);
+const scenario=require('./studio-flow.cjs');
+const fillOnly=process.argv.includes('--fill'),studioOnly=process.argv.includes('--studio');
+const oldShelf=fillOnly?scenario.fixture():null;
 const errors=[],downloads=[],urls=new Map();
 const vc=new VirtualConsole();
 vc.on('jsdomError',err=>errors.push(err));
 vc.on('error',err=>errors.push(err));
 const dom=new JSDOM(html.slice(0,start)+html.slice(end),{
-  virtualConsole:vc,runScripts:'outside-only',pretendToBeVisual:true
+  url:'https://jizi.example.invalid/',virtualConsole:vc,runScripts:'outside-only',pretendToBeVisual:true
 });
 const w=dom.window,d=w.document,$=id=>d.getElementById(id),q=s=>d.querySelector(s);
 const tick=(ms=8)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -70,7 +73,7 @@ w.HTMLAnchorElement.prototype.click=function(){
   assert.ok(this.download);downloads.push({name:this.download,blob:urls.get(this.href)});
 };
 Object.defineProperties($('viewport'),{clientWidth:{value:1000},clientHeight:{value:780}});
-$('catalog').textContent=html.slice(start,end);
+$('catalog').textContent=oldShelf?.catalog||html.slice(start,end);
 w.eval(code);
 
 
@@ -246,6 +249,8 @@ async function exercise(){
   $('clearFilters').click();await ready();
   q('[data-mode=script]').click();await ready();
   input('床前明月光，疑是地上霜。举头望明月，低头思故乡。');await ready();
+  assert.match(menu().get('行书'),/已齐/);
+  input('床前明月光，疑是地上霜。举头望明月，低头思故乡。玉壶光转。');await ready();
   assert.match(menu().get('行书'),/缺 1 字/);
   if(full){
     $('useStyles').click();await ready();
@@ -281,14 +286,17 @@ async function exercise(){
   assert.ok(!q('#family')&&!q('#supplement'));
   assert.equal(q('[data-mode=script]').getAttribute('aria-pressed'),'true');
   assert.ok($('styleOption').hidden&&!$('useStyles').checked);
-  assert.equal(parseInt($('sampleCount').textContent),full?1281:1057);
+  assert.equal(parseInt($('sampleCount').textContent),full?1304:1080);
   const initialText=$('text').value;
   $('toggleBooks').click();
   input('床前明月光，疑是地上霜。举头望明月，低头思故乡。');await ready();
+  assert.ok($('alert').hidden);
+  $('hits').children[10].click();assert.match($('origin').textContent,/行书赤壁二赋/);$('back').click();
+  input($('text').value+'玉壶光转。');await ready();
   assert.match($('note').textContent,/同体跨书家借入 3 字 · 缺 1 字/);
   assert.match($('artist').textContent,/主帖.*赵孟頫/);
   assert.equal($('bodyStyle').textContent,'行书');
-  assert.deepEqual([...d.querySelectorAll('#alert button')].map(el=>el.textContent),['举']);
+  assert.deepEqual([...d.querySelectorAll('#alert button')].map(el=>el.textContent),['壶']);
   $('hits').children[0].click();
   assert.match($('which').textContent,/同书体借字/);
   assert.match($('origin').textContent,/汪士慎 · 行书/);$('back').click();
@@ -299,7 +307,7 @@ async function exercise(){
     $('useStyles').click();await ready();
     assert.ok($('alert').hidden);
     assert.match($('note').textContent,/同体字库补入 1 字/);
-    $('hits').children[10].click();assert.match($('which').textContent,/同体字库补字/);
+    $('hits').children[21].click();assert.match($('which').textContent,/同体字库补字/);
     assert.match($('origin').textContent,/行书 · 字库/);$('back').click();
     assert.ok($('inkLayer').children.length>0);
     $('export').click();assert.match($('dcontent').textContent,/行书字库，未核定原帖/);
@@ -319,7 +327,8 @@ async function exercise(){
     await until(()=>downloads.length===1,'自动适配后的整幅 SVG');
     const {metadata,paths}=await checkSVG(downloads.shift(),5);
     const last=metadata.characters[4];
-    assert.equal(last.kind,'style');
+    assert.ok(['peer','other','primary'].includes(last.kind));
+    assert.match(last.reference,/^zhaoBi\//);
     assert.ok(Math.abs(last.placed[2]/metadata.width*100-original)<.001);
     assert.equal(paths[4].getAttribute('transform'),lastTransform());
     $('close').click();
@@ -339,7 +348,7 @@ async function exercise(){
     assert.ok($('useStyles').checked&&$('alert').hidden);
     assert.equal($('script').value,$('bodyStyle').textContent);
     $('clearFilters').click();await ready();
-    input('床前明月光，疑是地上霜。举头望明月，低头思故乡。');await ready();
+    input('床前明月光，疑是地上霜。举头望明月，低头思故乡。玉壶光转。');await ready();
   }
   q('[data-mode=works]').click();await ready();
   assert.match($('note').textContent,/缺 4 字/);
@@ -538,9 +547,9 @@ async function exercise(){
   $('export').click();assert.equal(d.querySelectorAll('.buttonRow button').length,1);$('close').click();
   if(full){
     input('床前明月光，疑是地上霜。举头望明月，低头思故乡。');await ready();
-    assert.match($('note').textContent,/本帖 11 字 · 同书家同书体借入 5 字 · 缺 4 字/);
+    assert.match($('note').textContent,/本帖 11 字 · 同书家同书体借入 6 字 · 缺 3 字/);
     assert.equal($('bodyStyle').textContent,'行书');
-    assert.deepEqual([...d.querySelectorAll('#alert button')].map(el=>el.textContent),['床','举','低','乡']);
+    assert.deepEqual([...d.querySelectorAll('#alert button')].map(el=>el.textContent),['床','低','乡']);
     assert.equal($('artist').textContent,'赵孟頫');
     assert.match($('whole').textContent,/赵孟頫款楷书字库 · 20\/20/);
     $('whole').click();await ready();
@@ -634,4 +643,7 @@ async function exercise(){
   $('close').click();check();
   console.log('通过 · 纸本、透明 PNG、16 个墨迹区域、无行轴导出、署名与清单');
 }
-(process.argv.includes('--import')?Promise.resolve():exercise()).then(manuscript).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close());
+const ui={w,d,$,q,input,set,signal,ready,check,until,downloads};
+const run=fillOnly?scenario.fill(ui,oldShelf.ink):studioOnly?scenario.flow(ui):
+  (process.argv.includes('--import')?Promise.resolve():exercise()).then(manuscript);
+run.catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close());

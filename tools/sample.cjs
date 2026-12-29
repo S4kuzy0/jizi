@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {createCanvas,loadImage,Path2D}=require('@napi-rs/canvas');
 const {library}=require('../build.cjs');
 require('../src/compose.js');require('../src/examples.js');require('../src/layout.js');require('../src/vector.js');require('../src/render.js');
+require('../src/matching.js');require('../src/artwork.js');require('../src/journal.js');
 require('../src/ink.js');require('../src/book-files.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const paint=J.renderer({create:createCanvas,load:loadImage,Path:Path2D});
@@ -82,6 +83,8 @@ async function practice(){
 }
 async function main(){
   fs.mkdirSync(dir,{recursive:true});
+  const studio=()=>require('./art-sample.cjs')(J,lib,paint,dir,save);
+  if(process.argv.includes('--art'))return studio();
   if(process.argv.includes('--overview'))return overview(1);
   await practice();
   if(process.argv.includes('--practice'))return;
@@ -144,5 +147,6 @@ async function main(){
     await sample(title,text,[['rice',1.6,'']],{book,mode:'strict'});
   }
   await sample('江上清风','江上清风，山间明月。\n白露横江，水光接天。',[['rice',1.45,'']]);
+  await studio();
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

@@ -55,6 +55,8 @@
     // Always trace unmodified alpha. Reusing the display image after edge
     // toning would give the same glyph a different outline in another work.
     async function trace(g){
+      const ink=g.book?.outlines?.[g.line+'/'+g.order];
+      if(ink)return ink;
       const im=await image(g);
       // A user may select an entire high-resolution page as a single glyph.
       // Bound the temporary field, and return to the original coordinate grid.
@@ -75,7 +77,8 @@
       return tracings.get(g);
     }
     async function outlines(layout,stale){
-      const paths=new Map(),glyphs=[...new Set(layout.items.map(p=>p.g).filter(Boolean))];
+      const all=layout.extra?layout.items.concat(layout.extra):layout.items;
+      const paths=new Map(),glyphs=[...new Set(all.map(p=>p.g).filter(Boolean))];
       let frame=Date.now();
       // Decode ordinary glyphs together. Bound each batch by pixel count so
       // high-resolution personal scans do not occupy every decoder at once.
@@ -97,7 +100,7 @@
       return paths;
     }
     function paper(ctx,w,h,type){
-      const base=papers[type];
+      const base=J.paperColor?J.paperColor(type):papers[type];
       if(base==null)return;
       ctx.fillStyle=base;ctx.fillRect(0,0,w,h);
       if(type==='white')return;
@@ -119,26 +122,37 @@
       const ctx=canvas.getContext('2d');
       ctx.scale(canvas.width/w,canvas.height/h);
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-      paper(ctx,w,h,opts.paper||'rice');
+      const type=opts.paper||'rice',mount=layout.art;
+      if(mount&&type!=='clear'){
+        if(mount.mat){ctx.fillStyle=mount.d.mat;ctx.fill(new Path(mount.mat))}
+        ctx.save();ctx.clip(new Path(mount.paper.join('')));
+        paper(ctx,w,h,type);ctx.restore();
+      }else paper(ctx,w,h,type);
       if(opts.guide){
         ctx.save();ctx.strokeStyle='#a13e336a';ctx.lineWidth=.8;ctx.setLineDash([3,4]);
-        for(const x of axes){ctx.beginPath();ctx.moveTo(x,16);ctx.lineTo(x,h-16);ctx.stroke()}
+        const lines=layout.guides||axes.map(x=>[x,16,x,h-16]);
+        for(const [x,y,u,v] of lines){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
         ctx.restore();
       }
       const art=new Map();
+      const letters=layout.extra?items.concat(layout.extra.filter(p=>p.layer==='sign')):items;
+      let paths;
       if(!opts.paperOnly){
         if(opts.vector){
-          const paths=await outlines(layout);
+          paths=await outlines(layout);
           for(const [id,ink] of paths)art.set(id,{path:new Path(ink.d),opacity:ink.opacity});
         }else{
-          for(const {g,lighten} of items)if(g&&!art.has(g.id))art.set(g.id,image(g,lighten));
+          for(const {g,lighten} of letters)if(g&&!art.has(g.id))art.set(g.id,image(g,lighten));
           await Promise.all(art.values());
         }
       }
-      for(const p of items){
+      for(const p of letters){
         const {g,x,y,w:pw,h:ph}=p;
+        if(g&&opts.paperOnly)continue;
+        if(p.angle){
+          ctx.save();ctx.translate(x+pw/2,y+ph/2);ctx.rotate(p.angle*Math.PI/180);ctx.translate(-x-pw/2,-y-ph/2);
+        }
         if(g){
-          if(opts.paperOnly)continue;
           ctx.globalAlpha=p.opacity??1;
           if(opts.vector){
             const ink=art.get(g.id);
@@ -156,6 +170,15 @@
           ctx.fillText('缺 '+p.t.ch,x+pw/2,y+ph/2,56);
           ctx.restore();
         }
+        if(p.angle)ctx.restore();
+      }
+      if(!opts.paperOnly&&layout.seals?.length){
+        if(!paths)paths=await outlines({items:layout.seals.flatMap(s=>s.letters)});
+        for(const seal of layout.seals){
+          const {x,y,w,h,color,angle}=seal;
+          ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate(angle*Math.PI/180);ctx.translate(-w/2,-h/2);
+          ctx.fillStyle=color;ctx.fill(new Path(J.sealPath(seal,paths)),'evenodd');ctx.restore();
+        }
       }
       return canvas;
     }
@@ -169,13 +192,15 @@
       ...used.map(b=>[b.credit,b.scan,b.licence].filter(Boolean).join(' '))].join('\n');
   }
   function evidence(plan,layout){
-    return {title:'集字出处',credit:attribution(plan),width:layout.w,height:layout.h,
+    return {title:'集字出处',credit:attribution(plan)+(layout.art?J.layerCredit(layout):''),width:layout.w,height:layout.h,
+      ...(layout.art?J.artInfo(layout):{}),
       main:plan.stats.primary||plan.stats.other||plan.stats.peer?plan.main.name:null,artist:plan.main?.artist||null,script:plan.main?.script||null,
       scope:plan.mode,collection:plan.mode==='collection'?plan.main.name:null,
       supplement:plan.supplement&&plan.stats.style?plan.supplement.name:null,
       counts:plan.stats,characters:layout.items.map(p=>{
         const {g,t}=p;
         const row={input:t.ch,kind:t.kind,sameAlbum:t.sameAlbum,number:t.index+1,column:p.column+1,placed:[p.x,p.y,p.w,p.h].map(n=>+n.toFixed(3)),linked:t.linked,opacity:+p.opacity.toFixed(3),edgeTone:p.lighten};
+        if(p.angle)row.rotation=+p.angle.toFixed(6);
         if(!g)return {...row,source:'缺字'};
         return {...row,reference:g.id,artist:g.book.artist,script:g.book.script,source:g.book.name,
           ...g.book.personal?{origin:'用户导入',leaf:g.src[7].leaf,orientation:g.src[7].horizontal?'横排':'竖排'}:{},

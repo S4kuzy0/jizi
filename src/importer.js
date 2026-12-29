@@ -4,7 +4,7 @@
     const {$,node,button,opt,save,lib}=ui,F=J.files,dialog=$('importDialog');
     const store=J.personalStore(),parts=['impStart','impEdit','impBooks','impPDF','impBatch','impAsk'];
     let screen='impStart',draft=null,editing='',pageIndex=0,working=false,dirty=false,adding=false;
-    let pdf=null,pdfIndex=1,pdfPreview=null,pending=null;
+    let target=null,pdf=null,pdfIndex=1,pdfPreview=null,pending=null;
     const mine=()=>lib.works.filter(b=>b.personal);
     const notice=(msg,warn=false)=>{
       const el=$('impNotice');el.textContent=msg||'';el.hidden=!msg;el.classList.toggle('warn',warn);
@@ -133,7 +133,9 @@
       }else{
         let title=pages[0].source.replace(/\.[^.]+$/,'').trim().slice(0,72);
         if(pages[0].text||/^(?:img|image|clipboard|screenshot|扫描|微信图片|截图)[\s_0-9-]*$/i.test(title))title='';
-        await edit({name:title,artist:'',script:'',note:'',pages});
+        if(target&&pages.length===1&&!pages[0].text)pages[0].text=target.ch;
+        await edit({name:title,artist:'',script:target?.script||'',note:'',pages});
+        if(target)notice('请按图核对「'+target.ch+'」和书体。多字图请改成完整释文，署名后才可用于其他帖的同体补字。');
       }
     }
     function previewBatch(){
@@ -265,8 +267,8 @@
       const key=editing||('local-'+crypto.randomUUID());
       let result;
       try{
-        result=await F.compile({...draftMeta(),pages:draft.pages},key,async(i,n)=>{
-          notice('正在取字 · '+i+' / '+n+' 页');await waitPaint();
+        result=await F.compile({...draftMeta(),pages:draft.pages},key,async(i,n,total)=>{
+          notice('正在取字 · '+i+' / '+n+' 页'+(total?' · 已描摹 '+total+' 字':''));await waitPaint();
         });
       }catch(e){
         if(Number.isInteger(e.page)){
@@ -284,6 +286,10 @@
         throw Error('本机空间不足或不可用，原有字帖已保留，请暂勿关闭窗口。');
       }
       lib.put(book);refreshHeader();ui.changed(editing);
+      if(target&&!editing&&!trial){
+        const request=target;target=null;
+        reset();dialog.close();ui.backToText?.(request,book,store.temporary(book.key));return;
+      }
       if(trial)use(book,true);
       else{
         reset();list();
@@ -347,17 +353,19 @@
         const im=node('img');im.alt='';im.src='data:image/jpeg;base64,'+line[6];target.append(im);
       }
     }
-    function open(){
+    function open(want){
       if(dialog.open)return;
+      target=want?.ch?want:null;
       dialog.showModal();illustrate();show('impStart');
+      if(target)notice('补录'+(target.script||'')+'「'+target.ch+'」。单字图会预填释文。请核对书家和书体，保存后返回原句。');
       ready.then(errors=>{if(errors.length&&screen==='impStart')notice('有个别保存的字帖读取失败。可用导出的备份恢复。',true)});
     }
-    $('openImport').onclick=open;
+    $('openImport').onclick=()=>open();
     $('impNew').onclick=()=>{if(screen!=='impStart')leave(()=>show('impStart'))};
     window.addEventListener('beforeunload',e=>{
       if(dialog.open&&dirty){e.preventDefault();e.returnValue=true}
     });
-    $('impMine').onclick=()=>leave(()=>run(async()=>{await ready;list()}));
+    $('impMine').onclick=()=>leave(()=>run(async()=>{target=null;await ready;list()}));
     $('impMore').onclick=()=>show('impStart');
     $('impFind').oninput=drawList;
     $('impChoose').onclick=()=>pick(false);$('impAdd').onclick=()=>pick(true);

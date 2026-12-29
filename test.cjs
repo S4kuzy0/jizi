@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {crc32,inflateSync}=require('node:zlib');
 const {library,bundle}=require('./build.cjs');
-require('./src/compose.js');require('./src/catalog.js');require('./src/examples.js');require('./src/layout.js');require('./src/vector.js');require('./src/render.js');
+require('./src/compose.js');require('./src/catalog.js');require('./src/examples.js');require('./src/layout.js');require('./src/matching.js');require('./src/vector.js');require('./src/render.js');
 const J=globalThis.Jizi,lib=J.library(library());
 const plan=(s,options,edits)=>J.compose(lib,s,options,edits);
 const coveragePlan=(s,options,edits)=>plan(s,{...options,preferMi:false},edits);
@@ -155,13 +155,21 @@ test('关闭米芾优先后按整段覆盖择帖，各件作品的原句均能�
   assert.equal(t.tokens[1].g.book.key,'letter');
   assert.match(t.tokens[1].g.src[5],/惠茶/);
 });
-test('同册仍须同体，行书取八、十札，不能混入二札的草书',()=>{
+test('同册仍须同体，行书可取七、八、十札，不能混入二札的草书',()=>{
   const p=coveragePlan('山茶花');
   assert.equal(p.main.key,'letter');
   assert.ok(p.tokens.every(t=>t.g?.book.album==='故書000253'&&t.g.book.script==='行书'));
   const first=p.tokens[0];
   const local=b=>['letter8','letter10'].includes(b.book.key);
-  assert.ok(local(first.g));
+  assert.ok(first.allowed.includes(first.g));
+  assert.equal(first.g.book.key,'letter7');
+  // Keep both of the previously preferred letters selectable under the same scope.
+  for(const key of ['letter8','letter10']){
+    const pick=first.allowed.find(g=>g.book.key===key);
+    assert.ok(pick);
+    const pinned=coveragePlan(p.tokens.map(t=>t.ch).join(''),{},{0:{id:pick.id}});
+    assert.equal(pinned.tokens[0].g,pick);
+  }
   const entries=J.evidence(p,J.layout(p)).characters;
   assert.deepEqual(entries.map(c=>c.sameAlbum),[true,false,false]);
   assert.ok(entries.every(c=>c.album==='故書000253'));
@@ -190,7 +198,7 @@ test('苏轼两帖可以同体互补，刘墉不同书体、颜真卿字库均�
 });
 
 test('按覆盖择帖时同书体补字，先同册、同书家，最后同体跨书家。开启字库只补空位',()=>{
-  const text='床前明月光，疑是地上霜。举头望明月，低头思故乡。';
+  const text='床前明月光，疑是地上霜。举头望明月，低头思故乡。玉壶光转。';
   const narrow=coveragePlan(text,{mode:'works'}),normal=coveragePlan(text),filled=coveragePlan(text,{useStyles:true});
   assert.equal(normal.mode,'script');
   assert.equal(normal.main.script,'行书');
@@ -199,7 +207,7 @@ test('按覆盖择帖时同书体补字，先同册、同书家，最后同体�
   assert.equal(normal.stats.peer,3);
   assert.equal(normal.stats.style,0);
   assert.equal(normal.offer.count,1);
-  assert.equal(normal.tokens.filter(t=>!t.g).map(t=>t.ch).join(''),'举');
+  assert.equal(normal.tokens.filter(t=>!t.g).map(t=>t.ch).join(''),'壶');
   assert.equal(filled.stats.missing,0);
   assert.equal(filled.stats.style,1);
   assert.equal(filled.main,normal.main);
@@ -584,7 +592,15 @@ test('交错笔画在原坐标中不重复，点击交叠区命中所属的字�
     }
   }
 });
+// Preserve the historical narrow dictionary glyph as a regression case.
+function beforeAlbum(text,options,edits){
+  const prior=b=>b.key!=='zhaoBi';
+  const shelf={...lib,books:lib.books.filter(prior),works:lib.works.filter(prior),
+    lookup:{get:key=>lib.lookup.get(key)?.filter(g=>prior(g.book))}};
+  return J.compose(shelf,text,options,edits);
+}
 test('窄而轻的字按同列墨迹等比放大，长竖不影响字身判断，保留原字和字距',()=>{
+  const plan=beforeAlbum;
   const settings={book:'luoshen',useStyles:true};
   const q=plan('一鹤凌云舞',settings),sparse=plan('一鹤凌云舞',{book:'luoshen'});
   assert.equal(q.stats.style,1);
@@ -619,7 +635,10 @@ test('窄而轻的字按同列墨迹等比放大，长竖不影响字身判断�
 });
 
 test('自动适配区分细长收笔与完整字身，窄列可参考全篇，手调不会带动其他字',()=>{
-  const p=plan('一鹤凌云舞',{script:'行书',useStyles:true});
+  // Reuse the original neighbours to isolate optical sizing from changes in ranking.
+  const anchors={0:{id:'shusu/63/4'},1:{id:'shusu/62/6'}};
+  const p=beforeAlbum('一鹤凌云舞',{script:'行书',useStyles:true},anchors);
+  assert.deepEqual(p.tokens.slice(0,2).map(t=>t.g.id),[anchors[0].id,anchors[1].id]);
   const {main,tokens}=p,last=tokens[4];
   assert.equal(last.kind,'style');
   const size=(columns,edits)=>J.layout({columns,main},{},edits).items.at(-1).w;

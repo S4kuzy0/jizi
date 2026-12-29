@@ -14,15 +14,16 @@ function reader(){
 }
 function bundle(opts={}){
   const data=library(opts.styles!==false);
-  const script=['compose.js','catalog.js','examples.js','layout.js','vector.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','page.js'].map(readSource).join('\n');
+  const script=['compose.js','catalog.js','examples.js','layout.js','matching.js','artwork.js','journal.js','vector.js','render.js','picker.js','ink.js','book-files.js','personal.js','cutter.js','importer.js','studio.js','page.js'].map(readSource).join('\n');
   new Function(script);
   if(/<\/script/i.test(script))throw Error('脚本标签不应提前结束');
   const encode=txt=>txt.replaceAll('<','\\u003c').replaceAll('>','\\u003e');
   const text=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;');
-  return readSource('page.html.in').replace('/*styles*/',()=>readSource('page.css')+'\n'+readSource('picker.css')+'\n'+readSource('import.css'))
+  return readSource('page.html.in').replace('/*styles*/',()=>readSource('page.css')+'\n'+readSource('picker.css')+'\n'+readSource('import.css')+'\n'+readSource('studio.css'))
+    .replace('<!--studio-->',()=>readSource('studio.html.in'))
     .replace('<!--import-->',()=>readSource('import.html.in').replace('<!--reader-->',()=>reader()))
     .replace('/*scripts*/',()=>script)
-    .replace('<!--apache-->',()=>text(read('字库/Apache-2.0.txt')+'\n\nPDF.js 6.5.438\n'+read('vendor/pdfjs/LICENSE.txt')+'\n'+read('vendor/pdfjs/NOTICES.txt')))
+    .replace('<!--apache-->',()=>text('集字原创代码与文档的许可，图版、字库及第三方组件另依各自条款。\n\n'+read('LICENSE')+'\n\n'+read('字库/Apache-2.0.txt')+'\n\nPDF.js 6.5.438\n'+read('vendor/pdfjs/LICENSE.txt')+'\n'+read('vendor/pdfjs/NOTICES.txt')))
     .replace('<!--data-->',()=>encode(JSON.stringify(data)));
 }
 if(require.main===module){

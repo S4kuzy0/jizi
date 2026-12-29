@@ -9,6 +9,7 @@
 /jizi*.html
 jizi-svg-*.zip
 *.jizi.json
+*.jizi-work.json
 !/docs/fan.jizi.json
 *.log
 .env

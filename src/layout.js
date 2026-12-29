@@ -120,19 +120,26 @@
       runs.at(-1).push(p);
     }
     for(const run of runs){
-      if(run.length===1)fitBody(run[0],ref);
+      if(run.length===1){
+        const p=run[0];
+        fitBody(p,ref);
+        if(p.expression){
+          p.k*=p.expression;p.w*=p.expression;p.h*=p.expression;
+        }
+      }
       for(const p of run){p.w*=p.adjust;p.h*=p.adjust}
     }
     const placed=[];let prev,base=0;
     for(const run of runs){
       const height=runGeometry(run,tracking);
       if(prev){
-        const gap=Math.max(4,white(prev,run[0],spacing)+tracking+run[0].t.gap*100);
+        const gap=Math.max(4,white(prev,run[0],spacing)+tracking+(run[0].space||0)+run[0].t.gap*100);
         // Do not tighten a small gap further, even on the longest line.
         base+=Math.max(Math.min(8,gap),gap+change);
       }
       for(const p of run){
-        p.x+=p.moveX;p.y+=base+p.moveY;placed.push(p);
+        if(run.length===1&&p.align!=null)p.x=-p.w/2+(p.x+p.w/2)*p.align;
+        p.x+=p.moveX+(p.drift||0);p.y+=base+p.moveY;placed.push(p);
       }
       prev=run.at(-1);base+=height;
     }
@@ -180,14 +187,44 @@
     return {gap:gap==null?18:clamp(.7*gap+.3*18,13,23),
       gutter:pitch==null?124:clamp(.75*pitch+.25*134,112,146)};
   }
+  // Move the axis of a complete run as one unit. Only individual, newly
+  // joined characters take the scale and spacing variations.
+  const manners={
+    calm:{pitch:17,gap:6,align:.32,drift:0,pulse:0,scale:.11,tail:0},
+    natural:{pitch:0,gap:0,align:1,drift:0,pulse:0,scale:0,tail:0},
+    open:{pitch:23,gap:4,align:1.08,drift:6,pulse:4,scale:.073,tail:10},
+    cursive:{pitch:6,gap:-2,align:1.12,drift:9,pulse:5,scale:.093,tail:13}
+  };
+  function express(col,style,c){
+    let drift=0;
+    for(let i=0;i<col.length;i++){
+      const p=col[i];
+      if(!p.t.linked){
+        const g=p.g;
+        const lean=g?clamp((g.m[3]-g.m[2])/40,-1,1):0;
+        const phase=(i+1)*1.93+c*2.4+lean*.6;
+        drift=style.drift*(.72*Math.sin(phase)-.28*lean);
+        p.align=style.align;
+        p.space=style.gap+style.pulse*Math.cos(phase*.79);
+        if(g&&!col[i+1]?.t.linked&&style.scale){
+          const span=Math.max(p.w,p.h);
+          const rhythm=.7*Math.sin(phase*1.13)+.3*clamp((g.m[4]-28)/15,-1,1);
+          p.expression=1+style.scale*(style===manners.calm?clamp((82-span)/48,-.85,.75):rhythm);
+        }
+      }
+      p.drift=drift;
+    }
+  }
   function layout(plan,settings={},edits={}){
+    const style=Object.hasOwn(manners,settings.manner)?manners[settings.manner]:manners.natural;
     const tracking=bound(Number(settings.tracking),-17,40);
     const spacing=settings.rhythm===false?null:spacingFor(plan.main);
-    const natural=(spacing?.gutter||134)+bound(Number(settings.gutterOffset),-34,66);
+    const natural=(spacing?.gutter||134)+style.pitch+bound(Number(settings.gutterOffset),-34,66);
     const gutter=Number(settings.gutter)?clamp(Number(settings.gutter),100,200):clamp(natural,90,215);
     const margin=clamp(Number(settings.margin)||73,35,140);
     const lines=plan.columns.map(col=>col.map((t,i)=>
       dimensions(t,edits,plan.main,t.linked||col[i+1]?.linked)));
+    if(style!==manners.natural)lines.forEach((col,c)=>express(col,style,c));
     const source=plan.supplement&&!plan.tokens.some(t=>t.g?.real)?plan.supplement:plan.main;
     const sheet=lines.length>1?guide(lines.flat(),source):null;
     const measured=lines.map(col=>{
@@ -196,14 +233,18 @@
       return {col,ref};
     });
     if(spacing)balanceColumns(measured,tracking,spacing);
-    const columns=measured.map(({col,ref,change})=>columnLayout(col,tracking,ref,spacing,change));
+    const columns=measured.map(({col,ref,change},i)=>{
+      const c=columnLayout(col,tracking,ref,spacing,(change||0)*(style.tail ? .63 : 1));
+      c.indent=style.tail*(1-Math.cos(i*2.28))*.5;
+      return c;
+    });
     if(!columns.length)return {w:530,h:565,items:[],axes:[],columns:[]};
     let axis=0,left=0,maxHeight=0,prev;
     for(const c of columns){
       if(prev)axis-=Math.max(gutter,c.maxX-prev.minX+12);
       c.axis=axis;
       left=Math.min(left,axis+c.minX);
-      maxHeight=Math.max(maxHeight,c.maxY-c.minY);prev=c;
+      maxHeight=Math.max(maxHeight,c.maxY-c.minY+c.indent);prev=c;
     }
     const width=columns[0].maxX-left;
     const w=Math.ceil(width+2*margin),h=Math.ceil(maxHeight+margin*2.05);
@@ -212,7 +253,7 @@
       const x=col.axis-left+margin;
       axes.push(x);
       const spare=maxHeight-(col.maxY-col.minY);
-      const y=margin-col.minY+(settings.alignment==='center'?spare/2:0);
+      const y=margin-col.minY+(settings.alignment==='center'?spare/2:col.indent);
       for(const p of col.placed)items.push({...p,x:x+p.x,y:y+p.y,column:i});
     }
     return {w,h,items,axes,columns};
@@ -229,10 +270,12 @@
   function hit(layout,x,y){
     let best=Infinity,target=-1;
     for(const p of layout.items){
-      const dx=Math.max(Math.abs(x-p.x-p.w/2)-p.w/2,0);
-      const dy=Math.max(Math.abs(y-p.y-p.h/2)-p.h/2,0);
+      const u=x-p.x-p.w/2,v=y-p.y-p.h/2,r=(p.angle||0)*Math.PI/180;
+      const localX=u*Math.cos(r)+v*Math.sin(r),localY=v*Math.cos(r)-u*Math.sin(r);
+      const dx=Math.max(Math.abs(localX)-p.w/2,0);
+      const dy=Math.max(Math.abs(localY)-p.h/2,0);
       const d=Math.hypot(dx,dy);
-      if(d<=16&&(d<best||d===0&&best===0&&p.minGap<0&&belowEdge(p,x,y))){
+      if(d<=16&&(d<best||d===0&&best===0&&p.minGap<0&&belowEdge(p,localX+p.x+p.w/2,localY+p.y+p.h/2))){
         best=d;target=p.t.index;
       }
     }

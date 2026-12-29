@@ -217,13 +217,26 @@
   }
   function bookFrom(data,key){
     const {artist,script,name,note}=metadata(data);
-    return {name,artist,script,note,source:'work',personal:true,key,lines:[],rows:[],
+    return {name,artist,script,note,source:'work',personal:true,key,lines:[],rows:[],outlines:{},
       isolated:/^(?:佚名|佚|失名|无名氏?|無名氏?|无款|無款|匿名|未知|不明|不详|不詳|未署名|未详|未詳|书家不详|書家不詳)$/.test(artist),
       credit:'用户导入 · '+artist+'《'+name+'》 · '+script+(note?'。'+note:''),
       licence:'自备图版，来源与书体由导入者填写。',scan:'',url:''};
   }
   const pageError=(k,msg)=>Object.assign(new Error('第 '+(k+1)+' 页'+msg),{page:k});
-  function attachPage(book,page,cv,k){
+  function tracePiece(g,source){
+    const factor=Math.min(1,Math.sqrt(1500000/(g.w*g.h)));
+    if(factor===1)return J.traceInk(g.alpha,g.w,g.h);
+    // Bound the temporary field for large scans. Keep original coordinates.
+    const w=Math.max(1,Math.round(g.w*factor)),h=Math.max(1,Math.round(g.h*factor));
+    const down=canvas(w,h),ctx=context(down);
+    ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,w,h);
+    const rgba=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
+    for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
+    down.width=0;
+    return J.traceInk(alpha,w,h,g.w,g.h);
+  }
+  async function attachPage(book,page,cv,k,advance=()=>{}){
+    let frame=Date.now();
     if(cv.width!==page.w||cv.height!==page.h)throw pageError(k,'图像尺寸变化，请重新导入。');
     const rows=transcription(page),im=mask(cv,page),horizontal=page.direction==='rows';
     const boxes=regions(im,page,rows),measures=[],start=book.lines.length;
@@ -245,10 +258,13 @@
         let m;
         try{m=metrics({buf:g.alpha,w:g.w,h:g.h})}catch{throw pageError(k,'「'+ch+'」墨迹过少，请调墨色或校正字框。')}
         const glyphCanvas=paint(g),png=glyphCanvas.toDataURL('image/png').split(',')[1];
-        glyphCanvas.width=0;
+        try{book.outlines[slot+'/'+(i+1)]=tracePiece(g,glyphCanvas)}
+        catch{throw Object.assign(pageError(k,'「'+ch+'」无法描摹，请检查字框或墨色。'),{cell:[j,i]})}
+        finally{glyphCanvas.width=0}
         if(!png)throw pageError(k,'字图过大，请按正文区域缩小框选范围。');
         measures.push(Math.max(g.h,g.w));
         book.rows.push([ch,slot,i+1,g.x,g.y,g.w,g.h,m,png]);
+        if(Date.now()-frame>48){await advance(book.rows.length);frame=Date.now()}
       }
     }
     const unit=Math.max(6,median(measures)*1.09);
@@ -260,7 +276,8 @@
     for(const [i,page] of record.pages.entries()){
       await progress(i+1,record.pages.length);
       const cv=await raster(page.image);
-      try{units.push(attachPage(book,page,cv,i))}finally{cv.width=0}
+      try{units.push(await attachPage(book,page,cv,i,n=>progress(i+1,record.pages.length,n)))}
+      finally{cv.width=0}
     }
     book.unit=median(units);book.pageCount=record.pages.length;
     return {book,record};

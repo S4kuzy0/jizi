@@ -1,13 +1,13 @@
 {
   "name": "jizi",
   "private": true,
-  "version": "1.2.1",
-  "license": "SEE LICENSE IN LICENSE",
+  "version": "1.3.0",
+  "license": "LicenseRef-MITNC-1.0",
   "description": "本地古帖集字，按原行字形和相邻位置重排",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test test.cjs",
-    "test:page": "node tools/page-test.cjs",
+    "test": "node --test test.cjs tools/matching-test.cjs tools/studio-test.cjs",
+    "test:page": "node tools/page-test.cjs && node tools/page-test.cjs ./集字.html --studio && node tools/page-test.cjs ./集字.html --fill",
     "test:all": "npm run build && npm test && npm run test:page"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@
     const availableKeys=new Set(lib.books.map(b=>b.key));
     const examples=J.examples.map((entry,i)=>({entry,i})).filter(({entry:[,k]})=>!k||k==='auto'||availableKeys.has(k));
     // A short, varied opening selection. Keep the full text index searchable.
-    const featured=['江上清风，山间明月。','春暖花开','空山新雨后，天气晚来秋。明月松间照，清泉石上流。','好雨知时节，当春乃发生。','于水一方','春江晚景','千变万化','三月韶华','风花雪月','万物中和',
+    const featured=['江上清风，山间明月。','举酒属客，诵明月之诗。','春暖花开','空山新雨后，天气晚来秋。明月松间照，清泉石上流。','好雨知时节，当春乃发生。','于水一方','春江晚景','千变万化','三月韶华','风花雪月','万物中和',
       '如心如愿','疾风劲草','松风夜雨','阶庭兰玉',
       '上有黄庭，下有关元。','口诀手授','天地玄黄，宇宙洪荒。','天朗气清，惠风和畅。','律吕调阳，云腾致雨。'];
     const priority=s=>{
@@ -173,7 +173,8 @@
       const checked=key!=='auto';
       $('miChoice').hidden=checked||hand.value!=='auto'||!scoped.some(b=>b.real&&b.artist==='米芾');
       countScripts();
-      const label=checked&&b?raw(b):'自动择帖'+(b&&n!==plan.stats.missing?' · '+b.name:'');
+      const automatic={single:'同帖优先',flow:'行气优先'}[config().strategy]||'自动择帖';
+      const label=checked&&b?raw(b):automatic+(b&&n!==plan.stats.missing?' · '+b.name:'');
       $('bookLabel').textContent=label;
       $('selection').title=label;
       $('selection').dataset.key=key;

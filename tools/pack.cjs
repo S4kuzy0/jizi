@@ -32,6 +32,8 @@ function png(w,h,buf,mono){
     pack('tRNS',Buffer.from(entries.map(i=>Math.round(i/levels*255)))),
     pack('IDAT',z.deflateSync(data,{level:8})),pack('IEND')]).toString('base64');
 }
+require('../src/compose.js');
+require('../src/vector.js');
 require('../src/ink.js');
 const {metrics}=globalThis.Jizi.scan;
 function record(g,slot,mono=false){
@@ -43,7 +45,7 @@ function record(g,slot,mono=false){
 function manuscripts(){
   const rows=deserialize(fs.readFileSync(path.join(root,'ink.bin')));
   const builtIn=['chibi','qian','shitie','luoshen','letter','lanting','shusu','ting','yong','xi','lian','letter2','letter8','letter10'];
-  const additions=require('./works.json').map(work=>[work.key,work.key]);
+  const works=require('./works.json'),additions=works.map(work=>[work.key,work.key]);
   for(const [book,key] of [...builtIn.entries(),...additions]){
     const data={lines:[],rows:[]};
     for(const l of rows){
@@ -53,6 +55,14 @@ function manuscripts(){
       for(const a of l.col)if(!a.skip)data.rows.push(record(a,index));
     }
     if(!data.rows.length)throw Error('missing original '+key);
+    if(works.find(b=>b.key===key)?.traceAll){
+      const {alpha}=require('./svg-pack.cjs');
+      data.outlines={};
+      for(const [ch,line,order,,,w,h,,png] of data.rows){
+        const id=line+'/'+order;
+        data.outlines[id]=globalThis.Jizi.traceInk(alpha({id:key+'/'+id+' '+ch,w,h,png}),w,h);
+      }
+    }
     write(key,data);
   }
 }

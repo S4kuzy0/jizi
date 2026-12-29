@@ -1,0 +1,31 @@
+    <section id="paperTray" hidden aria-label="幅式与款印">
+      <div class="line"><h2>幅式</h2><button id="paperReset" class="quiet">还原纸幅</button></div>
+      <div id="formats" role="group" aria-label="作品幅式">
+        <button data-format="free" aria-pressed="true"><svg viewBox="0 0 38 28"><path d="M12 3H5v7m21-7h7v7M5 18v7h7m14 0h7v-7M15 8v12m8-12v12"/></svg>随文</button>
+        <button data-format="fan"><svg viewBox="0 0 38 28"><path d="M2 12Q19 -3 36 12L28 24Q19 16 10 24Z M13 20 8 9m11-3v13M30 9l-5 11"/></svg>扇面</button>
+        <button data-format="square"><svg viewBox="0 0 38 28"><path d="M7 2h24v24H7Z M14 7v12m5-12v12m5-12v12"/></svg>斗方</button>
+        <button data-format="strip"><svg viewBox="0 0 38 28"><path d="M13 2h12v24H13ZM11 2h16M11 26h16M19 6v14"/></svg>条幅</button>
+        <button data-format="couplet"><svg viewBox="0 0 38 28"><path d="M7 2h9v24H7ZM22 2h9v24h-9ZM11.5 6v15m15-15v15"/></svg>对联</button>
+        <button data-format="scroll"><svg viewBox="0 0 38 28"><path d="M3 6h32v16H3ZM3 4v20M35 4v20M11 10v8m5-8v8m5-8v8m5-8v8"/></svg>横卷</button>
+      </div>
+      <p class="hint" id="formatHint"></p>
+      <div class="pair"><label>宽度（厘米）<input id="paperW" type="number" min="3" max="300" step="0.1" placeholder="自动"></label><label>高度（厘米）<input id="paperH" type="number" min="3" max="300" step="0.1" placeholder="自动"></label></div>
+      <div class="line pigment"><label>纸色 <input type="color" id="paperTint" value="#f8f2df"></label>
+        <button class="quiet" id="coupletRed">朱笺</button><button id="paperPlain" class="quiet">素笺</button>
+        <label>裱色 <input type="color" id="matColor" value="#b29a72"></label></div>
+      <label class="artRange">裱边<input id="frame" type="range" min="0" max="14" value="0"><output>无</output></label>
+      <div class="line subhead"><h2>小字落款</h2><span class="hint">左侧留款</span></div>
+      <input id="sign" type="text" maxlength="24" placeholder="输入款文，最多 24 字" aria-label="落款文字" autocomplete="off">
+      <div class="inlineChoice"><select id="signScript" aria-label="落款书体"><option value="same">随正文</option></select>
+        <label class="artRange">字径<input type="range" id="signSize" min="24" max="62" value="42"><output>42%</output></label>
+      </div>
+      <div class="line subhead"><h2>钤印</h2><label>印色 <input type="color" id="sealColor" value="#ad3423"></label></div>
+      <p class="hint">每方一至四字，优先取篆书。留空不盖印。</p>
+      <div class="sealRow"><label for="lead">引首章</label><input id="lead" type="text" placeholder="右上" maxlength="4" autocomplete="off"><select id="leadCut" aria-label="引首章刻法"><option value="red">朱文</option><option value="white">白文</option></select></div>
+      <div class="sealRow"><label for="name">姓名章</label><input id="name" type="text" placeholder="款下" maxlength="4" autocomplete="off"><select id="nameCut" aria-label="姓名章刻法"><option value="red">朱文</option><option value="white" selected>白文</option></select></div>
+      <div class="sealRow"><label for="leisure">闲章</label><input id="leisure" type="text" placeholder="款下" maxlength="4" autocomplete="off"><select id="leisureCut" aria-label="闲章刻法"><option value="red">朱文</option><option value="white">白文</option></select></div>
+      <label class="artRange">印径<input id="sealSize" type="range" min="30" max="70" value="49"><output>49%</output></label>
+      <label class="center" id="additionsFill"><input id="signFill" type="checkbox">款印缺字时允许同体字库补字</label>
+      <div class="hint" id="artNote" role="status"></div>
+      <button id="tryArt" class="link">试填一组款印</button>
+    </section>

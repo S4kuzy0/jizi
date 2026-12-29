@@ -20,6 +20,9 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-versions" viewBox="0 0 24 24"><path d="M4 7h16v14H4zM7 3h10M8 12h8m-8 4h5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M3 11h11q6 0 6 7"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M2 6h5v13H2zM10 3h5v16h-5zM18 6h4v13h-4z"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
   <symbol id="i-add" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
@@ -33,6 +36,7 @@
     <span class="brandText">古帖排字</span>
   </div>
   <div class="row mastActions">
+    <button id="folio" aria-haspopup="dialog" aria-label="作品夹、收藏与缺字册"><svg><use href="#i-versions"/></svg>作品夹</button>
     <button id="openImport" aria-haspopup="dialog" aria-label="导入字帖"><svg><use href="#i-add"/></svg>导入<span class="extended">字帖</span></button>
     <button id="sources" aria-label="字帖与出处"><svg><use href="#i-book"/></svg><span class="extended">字帖与</span>出处</button>
     <button id="export" class="accent"><svg><use href="#i-export"/></svg>导出<span class="desktop">作品</span></button>
@@ -40,6 +44,19 @@
 </header>
 <main>
   <aside class="tools" aria-label="编排">
+    <div class="editBar line">
+      <div class="row">
+        <button id="composeTab" aria-pressed="true" aria-controls="mainTools">编排</button>
+        <button id="paperTab" aria-pressed="false" aria-controls="paperTray">幅式款印</button>
+      </div>
+      <div class="row undoTools">
+        <button id="undo" disabled title="撤销 Ctrl+Z" aria-label="撤销"><svg><use href="#i-undo"/></svg></button>
+        <button id="redo" disabled title="重做 Ctrl+Shift+Z" aria-label="重做"><svg><use href="#i-undo"/></svg></button>
+      </div>
+    </div>
+    <div id="resumeLine" hidden><button id="resume" class="link">恢复上次草稿</button><button id="skipResume" class="quiet">暂不</button></div>
+    <p id="feedback" class="hint" role="status" hidden></p>
+    <!--studio-->
     <div id="mainTools">
       <section class="textBlock">
         <div class="line">
@@ -60,7 +77,7 @@
             <h2><label for="query">取帖</label></h2>
             <label id="miChoice" class="center" title="自动择帖先找米芾原字，取消后按可取字数择帖。"><input type="checkbox" id="preferMi" checked autocomplete="off">米芾优先</label>
           </div>
-          <div class="row"><span id="coverage" class="meta" role="status"></span><button id="clearFilters" class="quiet" hidden>重选</button></div>
+          <div class="row"><button id="chosenScheme" class="quiet" title="返回自动择帖" hidden></button><span id="coverage" class="meta" role="status"></span><button id="clearFilters" class="quiet" hidden>重选</button></div>
         </div>
         <div class="pair" id="filters">
           <label>主帖书家<select id="hand"><option value="auto">自动</option></select></label>
@@ -98,7 +115,8 @@
           <label class="center" title="参考主帖笔画的疏密调节字距和列距，适当收齐等字数各列的末尾。"><input type="checkbox" id="rhythm" checked autocomplete="off">随帖调距</label>
           <button id="reset" class="quiet"><svg><use href="#i-reset"/></svg>恢复默认</button></div>
         <div class="row inkOptions">
-          <label class="center vectorOption" title="沿墨迹描摹轮廓，放大查看笔画。取消勾选可对照原字图。"><input type="checkbox" id="vector" checked>矢量字</label>
+          <select id="manner" aria-label="章法风格"><option value="natural">自然行气</option><option value="calm">端庄疏朗</option><option value="open">错落开张</option><option value="cursive">疏密纵逸</option></select>
+          <label class="center vectorOption" title="沿墨迹描摹轮廓，放大查看笔画。取消勾选可对照原字图，导出仍用矢量轮廓。"><input type="checkbox" id="vector" checked>矢量字</label>
         </div>
         <div class="pair">
           <label>分列<select id="breaks"><option value="phrase">按标点分列</option><option value="pause">标点处留白</option><option value="flow">忽略标点</option></select></label>
@@ -127,6 +145,9 @@
         <div class="row"><button id="prev" aria-label="上一字"><svg><use href="#i-left"/></svg></button><span id="at"></span><button id="next" aria-label="下一字"><svg><use href="#i-right"/></svg></button></div>
       </div>
       <div class="line"><h2 id="glyphTitle"></h2><span class="meta" id="which"></span></div>
+      <div class="line" id="pickTools"><button id="lockGlyph" class="outline" aria-pressed="false">锁定此字</button><button id="starGlyph" class="outline" aria-pressed="false">收藏字形</button></div>
+      <div id="nearby" hidden><div class="line"><h3>合看上下字</h3><span class="hint">按墨迹估计字势</span></div>
+        <div id="recommendations" aria-label="连同前后字预览写法"></div><div class="hint" id="matchHint"></div></div>
       <div id="origin"></div>
       <div class="line"><h3>换个写法</h3><button id="saveGlyph" class="quiet"><svg><use href="#i-export"/></svg>单字 SVG</button></div>
       <div id="choices" class="candidates" aria-label="可用字形"></div>
@@ -150,6 +171,7 @@
     <div class="ribbon">
       <div class="workline"><span id="artist"></span><span id="bodyStyle"></span><strong id="title"></strong><span id="summary"></span></div>
       <div class="row zoom">
+        <button id="compare" aria-haspopup="dialog" title="三稿对照" aria-label="三稿对照"><svg><use href="#i-compare"/></svg><span>三稿对照</span></button>
         <button id="guide" aria-label="显示行轴" aria-pressed="false" title="行轴只在预览中显示"><svg><use href="#i-axis"/></svg><span>行轴</span></button>
         <i></i>
         <button id="less" aria-label="缩小"><svg><use href="#i-minus"/></svg></button>
@@ -170,6 +192,7 @@
     </div>
     <div class="foot">
       <div id="note" role="status" aria-live="polite">正在整理帖页…</div>
+      <button id="remix" title="锁定的字保持原样，重选其他字形">再排一稿</button>
       <button id="showList">逐字出处<svg><use href="#i-right"/></svg></button>
     </div>
     <p id="error" role="alert" hidden></p>

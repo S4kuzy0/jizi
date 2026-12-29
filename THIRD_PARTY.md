@@ -2,11 +2,13 @@
 
 本页说明集字工具收录的图版、字库、字典和 PDF 组件。下列许可只适用于各自的材料，不代表项目原创代码或用户导入内容的许可。
 
+仓库原创代码及有权授权的原创文档适用根目录 [MITNC-1.0](LICENSE)。该许可不覆盖古籍图版、字形、释文原文、第三方程序或个人导入内容。各素材按原有许可和署名要求使用。
+
 ## 原帖与图版
 
-103 件原帖及独立段落取自 57 份图版。同册不同尺牍、题跋分别登记。逐件署名、馆藏记录和图版链接见[图版署名清单](docs/图版署名.md)、[来源索引](src/sources.cjs)及工具内的「字帖与出处」。原图经裁切、分字、去底、去印、等比缩放和重排。部分墨拓反相取字，原行缩图保留纸色供核对。
+104 件原帖及独立段落取自 58 份图版。同册不同尺牍、题跋分别登记。逐件署名、馆藏记录和图版链接见[图版署名清单](docs/图版署名.md)、[来源索引](src/sources.cjs)及工具内的「字帖与出处」。原图经裁切、分字、去底、去印、等比缩放和重排。部分墨拓反相取字，原行缩图保留纸色供核对。
 
-- **国立故宫博物院（台北）**。101 件取自 55 份图版。馆方开放的中阶图像及相关文字按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。[馆方署名示例](https://digitalarchive.npm.gov.tw/opendata/Pub/Detail/690?dep=P&mode=full)为「元趙孟頫自書詩帖 卷。國立故宮博物院，台北，CC BY 4.0 @ www.npm.gov.tw」。再发布时请换成所用图版的实际品名，保留来源、署名、许可链接并说明改动。请勿暗示馆方制作或认可本项目。
+- **国立故宫博物院（台北）**。102 件取自 56 份图版。馆方开放的中阶图像及相关文字按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。[馆方署名示例](https://digitalarchive.npm.gov.tw/opendata/Pub/Detail/690?dep=P&mode=full)为「元趙孟頫自書詩帖 卷。國立故宮博物院，台北，CC BY 4.0 @ www.npm.gov.tw」。再发布时请换成所用图版的实际品名，保留来源、署名、许可链接并说明改动。请勿暗示馆方制作或认可本项目。
 - **维基共享资源**。[赵孟頫《洛神赋》](https://commons.wikimedia.org/wiki/File:趙孟頫洛神賦.jpg)和[王羲之《兰亭序》神龙本，传冯承素摹](https://commons.wikimedia.org/wiki/File:神龍蘭亭序全.JPG)的文件页将其标为公有领域平面作品的忠实复制。不同地区对复制图像的规定可能有别，参阅 [Commons 的使用说明](https://commons.wikimedia.org/wiki/Commons:Reuse_of_PD-Art_photographs)。
 
 ## 字库与繁简索引

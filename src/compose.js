@@ -166,14 +166,15 @@
   }
   // Break on hard newlines. When punctuation marks a pause inside a column,
   // keep it as additional white space. Balance long unpunctuated runs.
-  function parse(text,{limit=0,breaks='phrase'}={}){
+  function parse(text,{limit=0,breaks='phrase',format='free'}={}){
     const groups=[];let row=[],gap=0,n=0;
     function end(){if(row.length)groups.push(row);row=[];gap=0}
     const chars=Array.from(String(text).normalize('NFC'));
     for(const [at,ch] of chars.entries()){
       if(/[\r\n\u2028\u2029]/.test(ch)){end();continue}
       if(pause.test(ch)){
-        if(breaks==='phrase')end();
+        if(breaks==='phrase'&&format==='strip'&&!limit)gap=Math.max(gap,.14);
+        else if(breaks==='phrase')end();
         else if(breaks==='pause')gap=Math.max(gap,.28);
         continue;
       }
@@ -181,6 +182,27 @@
       row.push({ch,index:n++,gap:row.length?gap:0,before:chars[at-1]||'',after:chars[at+1]||''});gap=0;
     }
     end();
+    if(format==='couplet'&&n>1){
+      const all=groups.flat();
+      const cut=groups.length===2?groups[0].length:Math.ceil(all.length/2);
+      all[cut].gap=0;
+      return [all.slice(0,cut),all.slice(cut)];
+    }
+    // Manual line breaks and explicit limits take precedence over paper.
+    // Flat sheets favour short columns; strips favour sustained lines.
+    if(!limit&&['fan','scroll','strip'].includes(format)){
+      const wide=format!=='strip';
+      const target=wide?clamp(Math.round(Math.sqrt(n*.62)),2,14):clamp(Math.round(Math.sqrt(n*6.4)),5,28);
+      const segments=[];
+      for(const part of groups){
+        const count=Math.ceil(part.length/target);
+        for(let i=0;i<count;i++){
+          const slice=part.slice(Math.round(part.length*i/count),Math.round(part.length*(i+1)/count));
+          slice[0].gap=0;segments.push(slice);
+        }
+      }
+      return segments;
+    }
     const cap=limit>0?clamp(Math.round(limit),1,28):clamp(Math.round(Math.sqrt(n*1.55)),8,15);
     const columns=[];
     for(const part of groups){
@@ -347,12 +369,40 @@
     if(pinned)return pinned;
     const best=candidates.find(p=>p.book.real);
     if(!best)return candidates.length===1?candidates[0]:null;
+    if(opt.strategy==='single'||opt.strategy==='flow'){
+      // Do not sacrifice coverage. For 行气 only count neighbours that can
+      // actually appear together, including when a character has variants.
+      const flow=opt.strategy==='flow';
+      return candidates.filter(p=>p.book.real).sort((a,b)=>b.coverage-a.coverage||
+        (flow?b.sequence-a.sequence:0)||b.hit-a.hit||b.handHit-a.handHit||
+        b.neighbors-a.neighbors||b.region-a.region||b.exact-a.exact)[0];
+    }
     if(opt.preferMi===false||opt.artist&&opt.artist!=='auto')return best;
     // Among Mi Fu's manuscripts prefer the hand contributing most original
     // characters, then coverage and contiguous text. Break ties with 蜀素帖.
     const mi=candidates.filter(p=>p.book.real&&p.book.artist==='米芾'&&p.hit);
     return mi.sort((a,b)=>b.handHit-a.handHit||b.coverage-a.coverage||b.hit-a.hit||
       b.neighbors-a.neighbors||Number(b.book.key==='shusu')-Number(a.book.key==='shusu'))[0]||best;
+  }
+  function scoreSequences(plans,columns){
+    for(const p of plans){
+      p.sequence=0;
+      if(!p.neighbors||!p.book.real)continue;
+      for(const col of columns){
+        let prev=new Map(),best=0;
+        for(const t of col){
+          const next=new Map();
+          for(const g of t.pool)if(g.book===p.book){
+            let n=best;
+            if(!t.gap)for(const [earlier,v] of prev)if(follows(earlier,g))n=Math.max(n,v+1);
+            next.set(g,n);
+          }
+          for(const n of next.values())best=Math.max(best,n);
+          prev=next;
+        }
+        p.sequence+=best;
+      }
+    }
   }
   function scriptCounts(plans,opt,tokens,mode){
     const counts=new Map(),fills=new Map();
@@ -436,6 +486,7 @@
     if(!a||!b||a.real!==b.real)return 0;
     if(!t.gap&&follows(a,b))return 130;
     let score=a.book===b.book?8:3;
+    if(!t.gap&&a.real&&scope.Jizi.matching)score+=scope.Jizi.matching.score(a,b);
     if(a.real&&a.book===b.book){
       if(a.line===b.line)score+=4;
       if(a.src[0]===b.src[0])score+=3;
@@ -445,7 +496,18 @@
     score-=Math.abs(a.m[4]-b.m[4])*.05;
     return score;
   }
-  function selectColumn(col,main,edits,uses){
+  // The variation is reproducible after restoring a draft. It can only
+  // affect legal choices in the winning source tier, never an explicit lock.
+  function variation(g,position,edition){
+    let n=Math.imul(edition,1039)^Math.imul(position+1,10007);
+    for(const c of g.id)n=Math.imul(n^c.charCodeAt(0),16777619);
+    n=Math.imul(n^(n>>>16),0x45d9f3b);
+    return ((n^(n>>>16))>>>0)/4294967296;
+  }
+  function unusual(t,g,pool){
+    return g.real&&t.ch==='一'&&g.h>g.w*1.3&&pool.some(x=>x.w>x.h*2);
+  }
+  function selectColumn(col,main,edits,uses,edition){
     // Score paths together so a locally attractive glyph cannot break a
     // longer original run. Hard locks remain part of the same optimization.
     let prev=[{score:0,g:null}],last;
@@ -460,6 +522,8 @@
         let base=0;
         if(g){
           base+=(g.form===t.prefer?2:0);
+          if(edition&&pool.length>1)base+=variation(g,t.index,edition)*18;
+          if(unusual(t,g,pool))base-=24;
           if(g.real&&g.book!==main){
             const relative=g.m[4]*(g.book.unit/Math.max(g.w,g.h))**.16;
             const target=main.density*.96;
@@ -504,6 +568,7 @@
     // sources, including when the example list only ranks one pinned book.
     const candidates=preview?lib.books.filter(eligible):lib.books;
     const plans=rank(candidates,columns,mode);
+    if(opt.strategy==='flow')scoreSequences(plans,columns);
     const chosen=requested?plans.find(({book})=>eligible(book)):chooseSource(plans,opt,opt.script);
     const main=chosen?.book||null;
     const counts=preview?null:scriptCounts(plans,opt,tokens,mode);
@@ -513,7 +578,7 @@
     prepare(tokens,main,mode,supplement);
     const uses=new Map();
     for(const col of columns){
-      selectColumn(col,main,edits,uses);
+      selectColumn(col,main,edits,uses,opt.edition);
       col.forEach((t,i)=>{t.linked=!t.gap&&follows(col[i-1]?.g,t.g)});
     }
     const stats={primary:0,other:0,peer:0,style:0,missing:0,links:0};
@@ -526,5 +591,5 @@
     return {columns,tokens,main,plans,stats,scriptCounts:counts,offer,supplement,swap,mode:main&&!main.real?'collection':mode};
   }
   const examplePlan=(lib,text,opt)=>compose(lib,text,opt,{},true);
-  scope.Jizi={library,parse,compose,examplePlan,compatible,sameScript,scale,clamp,follows};
+  scope.Jizi={library,parse,compose,examplePlan,compatible,sameScript,scale,clamp,follows,unusual};
 })(globalThis);
