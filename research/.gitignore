@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.pdf
+*.zip
+*.gz
+*.svg
+*.html
+*.safetensors
+*.onnx
+*.h5
+*.pt
+artifacts/
+frameqa-candidates/

@@ -1,0 +1,3 @@
+open-guji/open-guji-cv, revision 4853e0cd21595d703096e24826c29c62774d8307
+https://github.com/open-guji/open-guji-cv/blob/4853e0cd21595d703096e24826c29c62774d8307/open_guji_cv/seg/profile.py
+No LICENSE header in this file beyond repository Apache-2.0. Adaptation: extracted column_profile, column_row_profile, _row_runs with original docstrings; removed unrelated dependency on cv2. Distributed with Apache license.
