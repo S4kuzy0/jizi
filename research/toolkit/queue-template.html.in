@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同源审定层 · 快速核框</title>
+<style>
+:root{color-scheme:light;--page:#f5f2eb;--ink:#242c30;--muted:#53605f;--red:#e02c49;--gold:#d89a00;--teal:#167d64;--purple:#895eb5;--navy:#30484d}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--page);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+header{padding:16px 24px;background:#244145;color:#fff;position:sticky;top:0;z-index:2}
+h1{margin:0;font-size:25px}header p{margin:3px 0;font-size:13px;color:#e0eeea}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1500px;margin:auto;gap:20px;padding:15px 22px}aside{position:sticky;top:104px;align-self:start;max-height:calc(100vh - 120px);overflow:auto}
+button,select,textarea{font:inherit;color:inherit}button,select{border:1px solid #b3beba;border-radius:7px;background:#fff;padding:8px 12px;cursor:pointer}button:focus-visible{outline:3px solid #26764e;outline-offset:2px}
+button.primary{background:#244145;color:white;border-color:#244145}button.warn{color:#9b1830}button:disabled{opacity:.5;cursor:default}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.list{display:grid;gap:5px;margin-top:10px}.list button{text-align:left;padding:9px 10px;display:block}.list button[aria-current=true]{background:#deece4;border-color:#238062}.list .small{font-size:12px;color:#4e6661}.new{color:#a14109;font-weight:bold}
+section.panel{border:1px solid #d7ddd5;background:#fff;border-radius:10px;padding:17px;margin-bottom:14px}h2{margin:0;font-size:26px}.subtitle{font-size:13px;color:var(--muted)}
+#metrics{font-size:16px;display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}.chip{border-radius:999px;padding:5px 10px;background:#f0f5f2;border:1px solid #c9dad0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{min-width:0;border:1px solid #d3dcd5;background:#faf9f6;padding:8px;border-radius:8px}.tile h3{margin:0 0 4px;font-size:16px}.tile svg{width:100%;height:auto;display:block;max-height:66vh;overflow:hidden;background:#e8e8e1}.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:10px 0;color:#42514e}.legend b{display:inline-block;border:2px solid;width:13px;height:13px;vertical-align:-2px;margin-right:4px}
+.note{background:#f1f5e8;border-left:4px solid var(--teal);padding:9px 12px;font-size:13px;margin:12px 0}.danger{background:#faeeea;border-left-color:var(--red);color:#79233b}.plain{margin:10px 0}#actions button[aria-pressed=true]{background:#cee0d7;border:2px solid var(--teal)}textarea{width:100%;min-height:70px;resize:vertical;border:1px solid #b3c3b8;border-radius:6px;padding:8px;margin:6px 0}code{font:12px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.details{font-size:12px;color:var(--muted)}.region{text-align:right;font-size:11px;color:#63736f}
+#inset .tile{max-width:460px}#inset svg{image-rendering:pixelated;max-height:330px}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:12px}aside{position:static;max-height:none}.list{grid-template-columns:repeat(3,minmax(0,1fr));max-height:240px;overflow:auto}.pair{grid-template-columns:1fr}header{position:static}}
+</style></head>
+<body><header><h1 id="title">同源证据核框</h1><p id="summary"></p><p>离线审阅副本，打开前运行 verify。此页只记录证据复看，不支持确认整字、修墨或正式入库。</p></header>
+<main><aside><div class="toolbar"><label><select id="filter" aria-label="筛选"><option value="all">全部待看</option><option value="unflagged">原工具未告警</option><option value="clipped">漏框</option><option value="group">保留连墨组</option><option value="conflict">扩框冲突</option><option value="pending">尚未写复看备注</option></select></label><button id="export">导出备注</button></div><div id="progress"></div><div class="list" id="items"></div><p class="details">快捷键 J/K 上一项/下一项；1/2 记录当前可选的第一个/第二个复看状态（不执行验收）。点击左侧分组，查看原始与证据叠加；备注可导出，但不会进入 AutoCut 或 FrameQA 的正式验收格式。</p></aside>
+<div><section class="panel"><div class="toolbar" style="justify-content:space-between"><div><h2 id="headline"></h2><div id="position" class="subtitle"></div></div><div class="toolbar"><button id="prev">← 上一项</button><button id="next">下一项 →</button></div></div><div id="metrics"></div><div id="warning" class="note"></div><div class="toolbar" id="actions" style="margin-bottom:12px"></div>
+<div class="pair"><div class="tile"><h3>原始图局部</h3><svg id="rawPanel" aria-label="原始原生像素局部"></svg></div><div class="tile"><div class="toolbar" style="justify-content:space-between"><h3>同位置证据叠加</h3><label><input type="checkbox" id="overlay" checked> 标框与漏墨</label></div><svg id="overlayPanel" aria-label="旧框、建议、邻框、漏出墨迹"></svg></div></div>
+<div class="legend" id="legend"></div><div class="region" id="region"></div><p class="plain"><a id="openRaw" target="_blank" rel="noreferrer">打开无叠框原生局部（原像素）</a></p><div id="inset" hidden><div class="pair"><div class="tile"><h3>极小漏墨 · 原像素放大</h3><svg id="inRaw"></svg></div><div class="tile"><h3>丢失像素定位</h3><svg id="inMask"></svg></div></div><p id="pixels" class="details"></p></div></section>
+<section class="panel"><h3>本次证据复看备注（可选）</h3><textarea id="note" maxlength="1000" aria-label="审阅备注（不属于验收）" placeholder="先选一项复看状态，再记下疑点（可选）。"></textarea><div id="saved" class="subtitle"></div><div class="toolbar"><button id="clear">清除此项备注</button><button id="exportBottom">导出本轮 JSON</button><label class="details">恢复本轮已导出备注 <input type="file" id="import" accept=".json"></label></div></section>
+<section class="panel details"><h3>来源与复现凭据</h3><div id="provenance"></div><p>本页原图内容为原扫描解码RGB直裁；叠加层为诊断坐标，不是修复图。文件发生改动后重新运行命令，导出的备注不可跨代套用。</p></section></div></main>
+<script id="model" type="application/json">__QUEUE_MODEL__</script>
+<script>
+'use strict';
+const Q=JSON.parse(document.getElementById('model').textContent),$=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg',lookup=new Map(Q.cards.map(c=>[c.id,c])),storage='jizi.refreview:'+Q.queueSHA;
+let current=Q.cards[0].id,decisions={};
+const labels={coverage_observed:'已复看旧墨覆盖（非同意修复）',followup:'需人工进一步检查',preserve_group:'原组继续保留（不得拆）'};
+function clean(n){if(!n||n.schema!=='jizi.reference-review-notes.v1'||n.queueSHA!==Q.queueSHA||!n.decisions||Array.isArray(n.decisions))throw Error('代次或格式不一致');let o={};for(const [k,v] of Object.entries(n.decisions)){let c=lookup.get(k);if(!c||!v||!c.allowed.includes(v.state)||typeof v.note!=='string'||v.note.length>1000||Object.keys(v).length!==2)throw Error('不支持的字位或状态');o[k]={state:v.state,note:v.note}}return o;}
+function payload(){return {schema:'jizi.reference-review-notes.v1',queueSHA:Q.queueSHA,decisions}}
+try{let x=localStorage.getItem(storage);if(x)decisions=clean(JSON.parse(x))}catch{}
+function save(){try{localStorage.setItem(storage,JSON.stringify(payload()));$('saved').textContent='备注已暂存本浏览器，可导出备份。'}catch{$('saved').textContent='本机存储不可用，请导出备注。'}}
+function elt(parent,tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;parent.append(x);return x}
+function element(parent,tag,attrs){const x=document.createElementNS(ns,tag);for(let[k,v] of Object.entries(attrs))x.setAttribute(k,v);parent.append(x);return x}
+function img(p,file,r){element(p,'image',{href:file,x:r[0],y:r[1],width:r[2]-r[0],height:r[3]-r[1]})}
+function rect(p,b,color,dash='',w=2){element(p,'rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'none',stroke:color,'stroke-width':w,'vector-effect':'non-scaling-stroke','stroke-dasharray':dash})}
+function draw(panel,r,raw,c,withOverlay,lost){
+ let p=$(panel);p.replaceChildren();p.setAttribute('viewBox',[r[0],r[1],r[2]-r[0],r[3]-r[1]].join(' '));img(p,raw,r);
+ if(!withOverlay)return;
+ for(let n of c.neighbors)rect(p,n.box,n.kind==='conflict'?'#be22cd':'#6288c9','4 4',1);
+ if(c.kind==='clipped'){
+  rect(p,c.oldBox,'#e52c45');rect(p,c.recordedBox,'#587a77','3 4',1);rect(p,c.suggestedBox,c.conflicts.length?'#be22cd':'#10ae83','6 3',3);
+  if(lost)img(p,lost,r);if(c.lostCoordinates)for(let [x,y] of c.lostCoordinates)element(p,'circle',{cx:x+.5,cy:y+.5,r:4,fill:'none',stroke:'#ffbd00','stroke-width':1.8,'vector-effect':'non-scaling-stroke'});
+ }else{
+  for(let n of c.splitBoxes)rect(p,n.box,'#e29a21','4 3');rect(p,c.groupBox,'#8e47c0','',3);
+ }}
+function rows(){
+ let f=$('filter').value;return Q.cards.filter(c=>f==='all'||(f==='unflagged'&&!c.oldFlagged)||(f==='clipped'&&c.kind==='clipped')||(f==='group'&&c.kind==='group')||(f==='conflict'&&c.conflicts.length)||(f==='pending'&&!decisions[c.id]));
+}
+function pick(id){if(!lookup.has(id))return;current=id;render()}
+function renderList(){
+ let list=$('items');list.replaceChildren();let r=rows();if(!r.length)elt(list,'p','此筛选没有待看项');
+ for(let c of r){const b=elt(list,'button');b.setAttribute('aria-current',c.id===current?'true':'false');b.dataset.id=c.id;elt(b,'strong',c.reading+' · '+(c.kind==='clipped'?'漏框':'保留组'));elt(b,'div',(c.kind==='clipped'?c.missingPixels+' px':c.rows.length+' 个字位')+' · '+(decisions[c.id]?'已记备注':'待看')+(c.oldFlagged?'':' · 未告警'),c.oldFlagged?'small':'small new');b.onclick=()=>pick(c.id)}
+ $('progress').textContent='已写备注 '+Object.keys(decisions).length+'/'+Q.cards.length+' · 当前筛选 '+r.length;
+}
+function step(n){let r=rows();if(!r.length)return;let ix=r.findIndex(c=>c.id===current);let k=Math.max(0,Math.min(r.length-1,ix+n));pick(r[k].id)}
+function chip(t){elt($('metrics'),'span',t,'chip')}
+function render(){
+ let c=lookup.get(current);renderList();$('headline').textContent=c.reading+'｜'+(c.kind==='clipped'?'旧墨被候选框截断':'保留原组');$('position').textContent='第 '+c.position[0]+' 列，第 '+c.position[1]+' 位 · '+c.id;
+ $('metrics').replaceChildren();chip(c.oldFlagged?'原工具已提示':'原工具未告警');chip(c.kind==='clipped'?c.missingPixels+' / '+c.verifiedPixels+' 已审定正透明度墨像素在框外':c.rows.length+' 字位 · '+(c.groupState==='shared'?'共墨保留':'归属不确定'));if(c.conflicts.length)chip('扩框冲突 '+c.conflicts.length+' 项');
+ let warnings=$('warning');warnings.className=c.conflicts.length?'note danger':'note';
+ warnings.textContent=c.kind==='group'?'禁止按拆框直接输出独字。旧归属记录：'+c.reason:c.conflicts.length?'仅列风险扩框、禁止确认。扩出的面积可能进入相邻独立墨层或保留原组：'+c.conflicts.map(x=>x.id+' ('+x.detail+')').join('；'):'这只显示能覆盖既有审定墨层的审阅范围，不能排除多带入邻字，也不代表整字合格。';
+ $('legend').replaceChildren();let legend=c.kind==='clipped'?[['#e52c45','旧候选框'],['#10ae83','证据扩框（冲突时紫色）'],['#587a77','旧审定范围'],['#6288c9','邻位'],['#ff0f3b','被裁墨像素'],['#ffbd00','少量像素定位环']]:[['#8e47c0','旧原组范围'],['#e29a21','新工具拆分候选'],['#6288c9','相邻位置']];
+ legend.forEach(([color,label])=>{let s=elt($('legend'),'span');let b=elt(s,'b');b.style.borderColor=color;elt(s,'span',label)});
+ draw('rawPanel',c.region,c.raw,c,false,null);draw('overlayPanel',c.region,c.raw,c,$('overlay').checked,c.lost);$('region').textContent='原图证据坐标 '+c.region.join(', ');$('openRaw').href=c.raw;
+ $('inset').hidden=!c.inset;if(c.inset){let d=c.inset;draw('inRaw',d.region,d.raw,c,false,null);draw('inMask',d.region,d.raw,c,$('overlay').checked,d.lost);$('pixels').textContent=c.lostCoordinates?'准确被裁像素坐标：'+c.lostCoordinates.map(p=>'('+p.join(', ')+')').join('、'):'请看红色原生像素层。';}
+ $('actions').replaceChildren();for(let state of c.allowed){let b=elt($('actions'),'button',labels[state],state==='followup'?'warn':'');b.dataset.state=state;b.setAttribute('aria-pressed',decisions[c.id]?.state===state?'true':'false');b.onclick=()=>{decisions[c.id]={state,note:$('note').value};save();render()}}
+ $('note').value=decisions[c.id]?.note||'';$('note').disabled=!decisions[c.id];$('saved').textContent=decisions[c.id]?'当前备注仅作为复看记录，不是批准。':'选择复看状态后才可输入备注。';
+ $('provenance').replaceChildren();for(let [k,v]of Object.entries({'原图 SHA256':Q.source_sha,'候选输入 SHA256':Q.case_sha,'同源旧归档 SHA256':Q.archive_sha,'本卡墨层/原图区域 SHA256':c.archiveInkSHA||c.archiveRGBSHA,'完整队列 SHA256':Q.queueSHA})){let p=elt($('provenance'),'p');elt(p,'strong',k+' ');elt(p,'code',v)}
+}
+$('title').textContent=Q.work+' · 同源切框复看';
+$('summary').textContent=Q.positions+'个原位｜'+Q.cards.length+'张聚合审阅卡｜'+Q.clipped+'处漏框（'+Q.missingPixels+' px）｜'+Q.sharedGroups+'个连墨组、'+Q.uncertainGroups+'个不确定组（'+Q.heldPositions+'字位）｜其余'+Q.coveredButNotReviewed+'个墨层被覆盖也未验收';
+$('filter').onchange=()=>{let r=rows();if(r.length&&!r.some(c=>c.id===current))current=r[0].id;render()};
+$('overlay').onchange=render;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('note').oninput=()=>{if(decisions[current]){decisions[current].note=$('note').value;save()}};$('clear').onclick=()=>{delete decisions[current];save();render()};
+function choose(state){let c=lookup.get(current);if(!c.allowed.includes(state))return;decisions[c.id]={state,note:$('note').value};save();render()}
+function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}));a.download='reference-review-'+Q.queueSHA.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('export').onclick=$('exportBottom').onclick=download;
+$('import').onchange=async e=>{try{decisions=clean(JSON.parse(await e.target.files[0].text()));save();render()}catch(err){$('saved').textContent='拒绝导入：'+err.message}};
+document.addEventListener('keydown',e=>{if(!['TEXTAREA','INPUT','SELECT','BUTTON'].includes(document.activeElement.tagName)){if(e.key.toLowerCase()==='j')step(-1);if(e.key.toLowerCase()==='k')step(1);if(['1','2'].includes(e.key))choose(lookup.get(current).allowed[Number(e.key)-1])}});
+render();
+</script></body></html>

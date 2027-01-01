@@ -102,7 +102,15 @@ def field(im,cfg,diagnostic=None):
     score=np.where(support,score,0).astype('uint8')
     rough=Image.fromarray(score).resize((max(1,im.width//3),max(1,im.height//3)),Image.Resampling.BOX).filter(ImageFilter.MedianFilter(3))
     return score,255-np.asarray(rough)
-def run(config,out):
+def run(config,out,partition_engine='original',png_workers=1):
+    from png_jobs import ExportQueue
+    if partition_engine=='original':cut=partition
+    elif partition_engine=='vectorized':
+        from partition_candidate import partition as cut
+    else:raise ValueError('unknown partition engine')
+    with ExportQueue(png_workers) as jobs:return _run(config,out,cut,jobs)
+
+def _run(config,out,cut,jobs):
     start=time.perf_counter()
     config=Path(config).resolve();out=candidate_path(out)
     cfg=json.loads(config.read_text('utf8'));src=(config.parent/cfg['image']).resolve()
@@ -117,8 +125,8 @@ def run(config,out):
     if not all(c is None or (isinstance(c,(int,str)) and (c if isinstance(c,int) else len(c))>0) for c in cols):raise ValueError("invalid per-column text/count")
     srcsha=sha(src.read_bytes());ev=validated_evidence(cfg,config,srcsha,roi);data=image.crop(tuple(roi));alpha,g=field(data,cfg,ev);h,w=g.shape
     sx=data.width/w;sy=data.height/h
-    Image.fromarray(alpha).save(out/'alpha.png',compress_level=1)
-    xp=column_profile(g);cb=partition(xp,n,3.8,(.70,1.38))
+    jobs.put(Image.fromarray(alpha),out/'alpha.png')
+    xp=column_profile(g);cb=cut(xp,n,3.8,(.70,1.38))
     if cfg.get('columnGuidesNativeX'):
         guides=cfg['columnGuidesNativeX']
         if len(guides)!=n-1:raise ValueError('column guide count mismatch')
@@ -144,14 +152,14 @@ def run(config,out):
                     cost=v[candidates]+.27*((candidates-mid)/pitch)**2
                     bt.append(int(candidates[cost.argmin()]))
                 bt.append(q1)
-            else:bt=[q0+t for t in partition(rp[q0:q1],len(tokens))]
+            else:bt=[q0+t for t in cut(rp[q0:q1],len(tokens))]
         guides=cfg.get('rowGuidesNativeY',{}).get(str(ci))
         if guides is not None:
             if len(guides)!=len(tokens)-1:raise ValueError('row guide count mismatch')
             if len(guides):bt=guided_seams(rp,guides,q0,q1,y,sy)
         boundary=[]
         colNative=[max(x,x+round(left*sx)-round(sx*6)),y,min(X,x+round(right*sx)+round(sx*6)),Y]
-        image.crop(tuple(colNative)).save(out/'columns'/f'C{ci:02}.png',compress_level=1)
+        jobs.put(image.crop(tuple(colNative)),out/'columns'/f'C{ci:02}.png')
         for j,b in enumerate(bt):
             boundary.append(float(rp[max(0,b-2):min(h,b+3)].mean()) if 0<j<len(bt)-1 else 0.)
         cs.append(dict(col=ci,draftCount=len(tokens),groupMode='native-separated-runs' if word is None else 'transcription-constrained',contextBox=colNative,contextFile=f'columns/C{ci:02}.png',x=[x+round(left*sx),x+round(right*sx)],y=[y+round(q0*sy),y+round(q1*sy)]))
@@ -174,11 +182,12 @@ def run(config,out):
             if not np.any(part<128):reason.append('no-measured-ink')
             if not token or token in ('?','□','·'):reason.append('unmapped')
             raw=f'raw/{name}.png';mp=f'masks/{name}.png'
-            image.crop(tuple(native)).save(out/raw,compress_level=1);Image.fromarray(mask).save(out/mp,compress_level=1)
+            jobs.put(image.crop(tuple(native)),out/raw);jobs.put(Image.fromarray(mask),out/mp)
             c={'id':name,'reading':token or '?','kind':'body','column':ci,'row':ri,'sourceBox':native,'maskRegion':native,'maskPath':mp,'maskSHA256':sha(mask.tobytes()),'analysisOnly':True,'held':bool(reason),'allowExpand':False}
             csx={'id':name,'labelDraft':token or '?','raw':raw,'nativeBox':native,'pixelSize':[r-l,b-t],'reviewContext':review_context(native,(W,H)),'risk':reason,'seamRate':round(cross,4),'columnRate':round(adj,4),'nativeBorderRuns':br,'unknownROIEdges':list(ue),'semanticallyVerified':False}
             csx['cell']=c;slots.append(csx);c0='#ffbe4a' if reason else '#3ce7b1';pb=[int(native[0]*fx),int(native[1]*fy),int(native[2]*fx),int(native[3]*fy)]
             dr.rectangle(pb,outline=c0,width=2);dr.text((pb[0]+1,pb[1]+1),f'{ci}.{ri}',fill=c0,font=font,stroke_width=1,stroke_fill='#252525')
+    jobs.flush() # wait for every native crop/mask, propagate failure before ready receipt
     imShow.save(out/'overview.jpg',quality=94)
     srcsha=sha(src.read_bytes());case={'schema':'jizi-frameqa-native-v1','caseId':cfg['workKey']+'-initial','workKey':cfg['workKey'],'workName':cfg['name'],'script':cfg.get('script',''),'split':'new-proposal','layout':{'direction':'right-to-left'},'source':{'imagePath':str(src),'imageSHA256':srcsha,'imageSize':[W,H],'alphaPath':'alpha.png','alphaSHA256':sha(alpha.tobytes()),'alphaRegion':roi,'method':('SHA-verified external native diagnostic; derived alpha, never original ink truth' if ev is not None else 'native grayscale polarity/gain and optical support; derived alpha, never original ink truth'),'sourceExact':False},'cells':[s.pop('cell') for s in slots]}
     dump(out/'input.json',case)
@@ -190,4 +199,4 @@ def run(config,out):
     make_review(out,rec,cfg,src)
     print(json.dumps({k:v for k,v in rec.items() if k not in ('slots','columns')},ensure_ascii=False))
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('config',type=Path);p.add_argument('out',type=Path);o=p.parse_args();run(o.config,o.out)
+    p=argparse.ArgumentParser();p.add_argument('config',type=Path);p.add_argument('out',type=Path);p.add_argument('--partition-engine',choices=('original','vectorized'),default='original');p.add_argument('--png-workers',type=int,choices=(1,2),default=1);o=p.parse_args();run(o.config,o.out,o.partition_engine,o.png_workers)

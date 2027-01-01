@@ -52,8 +52,34 @@ python research/toolkit/ink_topology_eval.py INPUT/cases.json OUTPUT/topology.js
 
 ## 性能与运行时
 
-- partition_candidate.py：原AutoCut低墨切线DP等价候选；默认仍用原版。
+- partition_candidate.py：原AutoCut低墨切线DP等价候选；默认仍用原版。可明确选择 `--partition-engine vectorized`。
+- `--png-workers 2`：至多两个并发、两份待完成PNG编码，保留原文件路径和压缩参数；写图失败原样抛出，不发完成回执。默认单线程，不在生产全库默认启用。
+- artifact_gate.py 可检查每个原生RGB裁片、alpha和提案文件集是否保持；仅比较两方案时排除动态计时字段。
+
 - digest-html-utf8.cjs：精确分段UTF-8 hash，保完整原页独立验。
 - runtime/catalog-codec.js 与 runtime/tools/catalog-bundle.cjs：已实测运行时精简副本、每册gzip/原数据SHA、Node候选canonical Base64门。
 - runtime/outline-groups.cjs：实际纯16级/二值路径分组，不是完整生产原墨锁。
 - python research/run_checks.py：全套纯合成及真实CLI入口回归。
+
+## 复用不变的原生核验、同源旧审定层差分
+
+```sh
+python research/toolkit/autocut.py INPUT/page.json OUTPUT/proposal --partition-engine vectorized --png-workers 2
+python research/toolkit/artifact_gate.py OUTPUT/proposal OUTPUT/other-proposal
+python research/toolkit/verified_propose.py INPUT/page.json OUTPUT/new-proposal OUTPUT/new-witness.json --partition-engine vectorized --png-workers 2
+```
+
+verified_propose 首次生成时做完整源像素核验，并封存配置、原扫、外部诊断JSON/alpha、版本/字体、工具和每份输出的完整字节。第二次完全相同才返回 UNCHANGED_EVIDENCE_ONLY；变更或缺失即拒绝，不覆盖。选择新的候选路径和见证，不把“证据未变”解释成造型正确或专家审核。不防恶意协同修改见证与所有文件。
+
+若存在**同一原扫描、已审阅的同代 accepted-list.json**，先用 protected_review 查原候选框排除了多少已有归属的alpha>0像素，再建立同源对照审阅队列。不同版本、行列或释文不一致、缺旧原裁或独字掩膜等情况拒绝。审阅范围如与邻字已审定墨层或不确定/共享原组范围有冲突，只记录人工进一步检查。对原组不输出拆分建议、不认可独字。对尚无同源审定层的新帖不能由此推出正确的字框。
+
+```sh
+python research/toolkit/protected_review.py OUTPUT/proposal INPUT/accepted-list.json --out OUTPUT/reference-comparison.json
+# Set JIZI_REFERENCE_REVIEW_WORKSPACE to an explicit isolated local directory outside any Jizi production checkout.
+python research/toolkit/reference_queue.py build OUTPUT/proposal INPUT/accepted-list.json reviewed-generation-1
+python research/toolkit/reference_queue.py verify reviewed-generation-1
+# Open JIZI_REFERENCE_REVIEW_WORKSPACE/reviewed-generation-1/index.html locally, after verify.
+python research/toolkit/reference_queue.py verify reviewed-generation-1 --notes INPUT/local-review-notes.json
+```
+
+审阅页面只提供原生RGB、实际漏墨像素定位、旧框、建议证据框、邻框与组范围，支持优先看旧工具未告警项、聚合原组、导出复看备注。备注格式不兼容正式验收，不会转成入库操作。离线页面本身不代替CLI内容验证。所有输出是用户私有本地档案，严禁提交输出目录、索引、墨层或原帖。合成 fixtures 不包含真实字帖。
