@@ -31,3 +31,15 @@ GitHub Ubuntu 24.04 x64 CI使用已本机实测的CPython3.14.7与Node24.20.0，
 失败即CI不通过；即使通过，也只证明隔离合成的研究入口，不能代替真实全库/人工归属、版权审阅、正式发布授权。
 
 同源旧审定层与纯诊断FrameQA可以进一步生成统一优先审阅索引；需要两者的同一物理页证据，不适用于未审的新扫描。见[统一优先审阅](TOOLS.md#统一优先审阅同源已审核层--frameqa明确选择)。CLI为显式选用，原切框与原审阅不被覆盖。
+
+### Read-only source-position completeness audit
+
+The tool consumes sealed text projections and verified historical file receipts, not images. It keeps physical works separate from script/contributor views, strict recorded scope separate from legacy unknown denominators, independently indexed glyphs separate from retained positions and repetition/placeholder marks. Unmapped source/runtime positions are review cues, never automatically missing glyphs or grounds for promotion. The compressed data are checked by prior receipt digest plus current length only, explicitly not a fresh content hash. Reports are local private artifacts; only fictional fixtures enter repository tests.
+
+```sh
+node --test research/toolkit/test-coverage.cjs research/toolkit/test-coverage-cli.cjs
+node research/toolkit/audit-catalogue.cjs --root FORMAL_ROOT --index SEALED_INDEX --commit HISTORICAL_COMMIT_JSON --out NEW_DIRECTORY
+node research/toolkit/audit-catalogue.cjs --root FORMAL_ROOT --index SEALED_INDEX --commit HISTORICAL_COMMIT_JSON --verify EXISTING_DIRECTORY
+```
+
+The audit refuses output to either formal root and verifies text receipts; validation failure never writes to production or repairs glyphs. The generated HTML and JSON can contain private source addresses, so do not publish them.

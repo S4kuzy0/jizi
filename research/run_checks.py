@@ -12,6 +12,7 @@ commands=[
  (t,[node,"test-source-planner.cjs"]),
  (t,[node,"test_source_views.cjs"]),
  (t,[node,"test_digest_utf8.cjs"]),
+ (t,[node,"--test","test-coverage.cjs","test-coverage-cli.cjs"]),
  (r,[node,"test_runtime.cjs"]),
 ]
 for wd,cmd in commands:

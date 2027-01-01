@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),{auditBook}=require('./coverage-core.cjs');
+function fixture(strict=false){
+ const key='fictional',grade=strict?'strict-native-locked':'existing-catalogue-not-modern-locked';
+ const req={key,grade,book:{name:'Synthetic',artist:'Fictional',script:'Demo'},packSHA:'f'.repeat(64),expectedRows:1};
+ const book={lines:[[1,1,0,0,100,'A·B々□',null]],rows:[['A',0,1,1,2,3,4,[],null]]};
+ const e={id:key+'/0/1',ch:'A',box:[1,2,3,4],alphaSHA:'a'.repeat(64),outlineSHA:'b'.repeat(64),sourcePhysicalID:'P1',sourceScript:'Demo'};
+ const lock={schema:'jizi-protected-native-outlines-v1',key,physical:7,independent:1,withheld:6,entries:[{id:'0/1',ch:'A',w:3,h:4,alphaSHA:e.alphaSHA,outlineSHA:e.outlineSHA}]};
+ const p={key,grade,packSHA:req.packSHA,strict:strict?{book,evidence:[e]}:null,legacy:strict?null:{book}};
+ return {req,p,lock,book,e,r:{bodyCoverage:{sourcePositions:7,nativeApproved:1,notPromoted:6,repeatSigns:1,sourceHeldGroups:0}}};
+}
+function run(x){return auditBook(x.req,x.p,x.lock,x.r)}
+test('legacy lacks source denominator, visible unresolved character is a queue item only',()=>{let x=fixture(),r=run(x);a.equal(r.source,null);a.equal(r.views[0].recordedPositions,null);a.equal(r.runtime.explicitUnindexed,1);a.equal(r.unindexed[0].char,'B');a.equal(r.runtime.repeatLike,1);a.equal(r.runtime.heldPlaceholders,1);a.equal(r.runtime.otherPlaceholders,1);a.equal(r.status,'legacy_runtime_unindexed_review');});
+test('strict retained positions are not independent and unmapped ledger count is separate',()=>{let r=run(fixture(true));a.equal(r.source.retained,6);a.equal(r.source.unmappedSourceCount,2);a.equal(r.source.independent,1);a.equal(r.sourceCounters.repeatSigns,1);a.equal(r.sourceCounters.sourceHeldGroups,0);a.equal(r.sourceCounters.confirmedSharedGroups,undefined);});
+test('index duplicate, invalid position and wrong char fail closed',()=>{for(const mutate of [x=>x.book.rows.push(x.book.rows[0]),x=>x.book.rows[0][2]=6,x=>x.book.rows[0][0]='Z']){let x=fixture();mutate(x);a.throws(()=>run(x));}});
+test('strict symbol fails while legacy indexed symbols are explicitly flagged, not independent',()=>{for(const [ch,ord] of [['·',2],['々',4],['□',5]]){let x=fixture(true);x.book.rows[0][0]=ch;x.book.rows[0][2]=ord;a.throws(()=>run(x));x=fixture();x.book.rows[0][0]=ch;x.book.rows[0][2]=ord;let r=run(x);a.equal(r.runtime.indexedSymbols,1);a.equal(r.runtime.nonSymbolIndexed,0);a.equal(r.views[0].independent,null);}});
+test('source arithmetic and source registry mismatch fail closed',()=>{for(const mutate of [x=>x.lock.physical++,x=>x.r.bodyCoverage.nativeApproved++,x=>x.lock.independent++,x=>x.lock.entries[0].id='9/1',x=>x.e.box[0]++,x=>x.e.alphaSHA='c'.repeat(64),x=>x.lock=null]){let x=fixture(true);mutate(x);a.throws(()=>run(x));}});
+test('codepoint-addressing supports non-BMP values',()=>{let x=fixture();x.book.lines[0][5]='𠀀B';x.book.rows[0][0]='𠀀';let r=run(x);a.equal(r.runtime.positions,2);a.equal(r.unindexed[0].ordinal,2);});
+test('mixed physical work partitions views exactly, never double-counts',()=>{let x=fixture(true);x.p.strict.viewLedger={physicalWorkKey:x.req.key,physicalWorks:1,logicalViews:2,totalRows:1,allPhysicalPositions:7,held:6,views:[{key:'v1',physicalWorkKey:x.req.key,script:'Demo',physicalPositions:3,approvedRows:1,held:2,rows:[{id:'v1/0/1',physicalId:x.e.id,sourceScript:'Demo',sourcePhysicalID:'P1'}]},{key:'v2',physicalWorkKey:x.req.key,script:'Other',physicalPositions:4,approvedRows:0,held:4,rows:[]}]};let r=run(x);a.equal(r.views.length,2);a.equal(r.views.reduce((s,v)=>s+v.recordedPositions,0),7);x.p.strict.viewLedger.views[1].rows.push({...x.p.strict.viewLedger.views[0].rows[0]});x.p.strict.viewLedger.views[1].approvedRows++;x.p.strict.viewLedger.views[1].held--;a.throws(()=>run(x));});
+test('equal retained zero means independent only within recorded scope',()=>{let x=fixture(true);x.book.lines[0][5]='A';x.lock.physical=1;x.lock.withheld=0;x.r.bodyCoverage={};let r=run(x);a.equal(r.status,'strict_all_independent_in_recorded_scope');a.match(r.source.scope,/recorded/);});

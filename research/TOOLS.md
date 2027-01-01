@@ -96,3 +96,15 @@ python research/toolkit/priority_review.py verify OUTPUT/priority-queue
 P0：已审定旧墨被新框排除；扩框冲突明确锁住。P1：共享墨/不确定归属组，保持原组。P2：其他光学待核。P3：仅防护或低提示，保留而不认证完整。只有同源组件及owner集合、坐标、所有量测、阈值、动作、等级和理由完全相同（或原记录完全一致）才合并显示；原条目、owner、mask和坐标均保留。统一事件索引不重复计数，不能被误解为删告警或节省了实测人工时间。AutoCut未告警和FrameQA无待核是不同指标。
 
 仅组合与排序既有证据，不改墨、框或原待核标记；没有批准、写库、矢量化或正式发布权限。优先级和合并器的算法是可独立测试的纯函数。已有完整原队列和FrameQA页面始终可访问。新版页面/输出也属于私有本机工作，不提交结果文件或真实证据。
+
+### Read-only source-position completeness audit
+
+The tool consumes sealed text projections and verified historical file receipts, not images. It keeps physical works separate from script/contributor views, strict recorded scope separate from legacy unknown denominators, independently indexed glyphs separate from retained positions and repetition/placeholder marks. Unmapped source/runtime positions are review cues, never automatically missing glyphs or grounds for promotion. The compressed data are checked by prior receipt digest plus current length only, explicitly not a fresh content hash. Reports are local private artifacts; only fictional fixtures enter repository tests.
+
+```sh
+node --test research/toolkit/test-coverage.cjs research/toolkit/test-coverage-cli.cjs
+node research/toolkit/audit-catalogue.cjs --root FORMAL_ROOT --index SEALED_INDEX --commit HISTORICAL_COMMIT_JSON --out NEW_DIRECTORY
+node research/toolkit/audit-catalogue.cjs --root FORMAL_ROOT --index SEALED_INDEX --commit HISTORICAL_COMMIT_JSON --verify EXISTING_DIRECTORY
+```
+
+The audit refuses output to either formal root and verifies text receipts; validation failure never writes to production or repairs glyphs. The generated HTML and JSON can contain private source addresses, so do not publish them.

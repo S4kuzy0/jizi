@@ -38,3 +38,7 @@ CI锁定Linux x64 CPython3.14.7的两个公开wheel与SHA256，并使用Node24.2
 ### 优先队列合成回归
 
 使用生成的微小矩形与虚构释读做端到端 verified_propose → FrameQA纯诊断/report → 同源旧审定证据模拟 → priority_review build/verify；无真实字帖数据。检查全部物理位置、原告警索引及记录均保留；相同组件、owner和证据可合并，不同组件、阈值、风险等级、诊断动作或owner集合不合并；低级证据不能覆盖旧确认漏框或拆原组。缺见证、错源/错mask/重复物理位、输入或结果变字节、错误正式目录、已有输出分别守门。仅合成测试与真实CLI入口纳入 run_checks.py，不携带历史原帖、私有比较回执或用户审阅数据。CI metadata门明确要求新入口、排名器、HTML源码模板和合成测试存在。
+
+### Source-position audit
+
+12 fictional test cases exercise absent denominators, physical/logical partition, indexed repeat/placeholder handling, source/runtime count mismatch, duplicate row IDs, metadata/receipt/length mutation rejection, exact report verification, known same-length compressed-mutation uncertainty and refusal to write either formal root. No real source projection or report is committed. `run_checks.py` executes both Node test modules.
