@@ -34,3 +34,7 @@
 审阅分支 CI 运行 `python -X utf8 research/run_checks.py`。先按Git tree元数据批准不超过256份、每份不超过256KiB且合计不超过2MiB的研究源码/合成测试/说明，checkout只fetch所选文本blob；之后按Git blob SHA逐个核对。允许的唯一workflow是本CI，不触发正式构建或Release。
 
 CI锁定Linux x64 CPython3.14.7的两个公开wheel与SHA256，并使用Node24.20.0；不是全平台锁，Ubuntu系统镜像和官方语言运行时发布可能更新，不能宣称完全可重现。需要更新时重新验证公开版本和哈希。远端实际run结果以GitHub检查页面为准，而不是本文件自动声明通过。
+
+### 优先队列合成回归
+
+使用生成的微小矩形与虚构释读做端到端 verified_propose → FrameQA纯诊断/report → 同源旧审定证据模拟 → priority_review build/verify；无真实字帖数据。检查全部物理位置、原告警索引及记录均保留；相同组件、owner和证据可合并，不同组件、阈值、风险等级、诊断动作或owner集合不合并；低级证据不能覆盖旧确认漏框或拆原组。缺见证、错源/错mask/重复物理位、输入或结果变字节、错误正式目录、已有输出分别守门。仅合成测试与真实CLI入口纳入 run_checks.py，不携带历史原帖、私有比较回执或用户审阅数据。CI metadata门明确要求新入口、排名器、HTML源码模板和合成测试存在。

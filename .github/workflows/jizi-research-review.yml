@@ -52,7 +52,8 @@ jobs:
                   require(e['type']=='blob' and e['mode']=='100644' and approved(path),'not a permitted text source: '+path)
                   require(path not in selected and re.fullmatch(r'[0-9a-f]{40}',e['sha']) and type(e.get('size')) is int and 0<=e['size']<=262144,'invalid or oversized source blob: '+path)
                   selected[path]={'sha':e['sha'],'size':e['size']}
-              require(WORKFLOW in selected and 'research/run_checks.py' in selected and 'research/requirements-ci-linux-x64-py314.txt' in selected,'required sources missing')
+              required={WORKFLOW,'research/run_checks.py','research/requirements-ci-linux-x64-py314.txt','research/toolkit/priority_rank.py','research/toolkit/priority_review.py','research/toolkit/priority-ui.html.in','research/toolkit/test_priority_review.py'}
+              require(required<=set(selected),'required sources missing')
               require(len(selected)<=256 and sum(e['size'] for e in selected.values())<=2097152,'research text scope too large; refusing checkout')
               require([e['path'] for e in tree['tree'] if e['type']!='tree' and e['path'].startswith('.github/workflows/')]==[WORKFLOW],'unexpected sibling workflow; review before adding another workflow')
               return selected

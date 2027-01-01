@@ -29,3 +29,5 @@ python research/run_checks.py
 GitHub Ubuntu 24.04 x64 CI使用已本机实测的CPython3.14.7与Node24.20.0，`requirements-ci-linux-x64-py314.txt` 固定 NumPy/Pillow 官方Linux x64 wheel SHA256。仅runner安装；原 `requirements.txt` 保留本地环境范围。此锁并非全平台或runner系统镜像锁；升级Python/平台/依赖须核验公开包来源与哈希、完整回归。动作全部按官方commit SHA固定。
 
 失败即CI不通过；即使通过，也只证明隔离合成的研究入口，不能代替真实全库/人工归属、版权审阅、正式发布授权。
+
+同源旧审定层与纯诊断FrameQA可以进一步生成统一优先审阅索引；需要两者的同一物理页证据，不适用于未审的新扫描。见[统一优先审阅](TOOLS.md#统一优先审阅同源已审核层--frameqa明确选择)。CLI为显式选用，原切框与原审阅不被覆盖。

@@ -83,3 +83,16 @@ python research/toolkit/reference_queue.py verify reviewed-generation-1 --notes 
 ```
 
 审阅页面只提供原生RGB、实际漏墨像素定位、旧框、建议证据框、邻框与组范围，支持优先看旧工具未告警项、聚合原组、导出复看备注。备注格式不兼容正式验收，不会转成入库操作。离线页面本身不代替CLI内容验证。所有输出是用户私有本地档案，严禁提交输出目录、索引、墨层或原帖。合成 fixtures 不包含真实字帖。
+
+### 统一优先审阅：同源已审核层 + FrameQA（明确选择）
+
+若同一已封存 proposal 同时具有 verified_propose 见证、FrameQA纯诊断 scan/report、以及同源 reference_queue 的旧审定墨层差分，可合并展示而不用重新切框。入口接受明确的本地证据路径；输出必须为独立的新目录。
+```sh
+python research/toolkit/priority_review.py build OUTPUT/proposal OUTPUT/witness.json OUTPUT/reference/old-generation OUTPUT/qa/diagnostic OUTPUT/priority-queue
+python research/toolkit/priority_review.py verify OUTPUT/priority-queue
+```
+先核对同一原扫/alpha/字位、内容见证、FrameQA实际诊断回执、同源旧审定层来源和所有文件。浏览器只看生成的index.html；任何输入或输出变化都拒绝旧代，建立新目录。不能从没有同源旧审定归属的页面推断金标，该情形继续使用原FrameQA流程。
+
+P0：已审定旧墨被新框排除；扩框冲突明确锁住。P1：共享墨/不确定归属组，保持原组。P2：其他光学待核。P3：仅防护或低提示，保留而不认证完整。只有同源组件及owner集合、坐标、所有量测、阈值、动作、等级和理由完全相同（或原记录完全一致）才合并显示；原条目、owner、mask和坐标均保留。统一事件索引不重复计数，不能被误解为删告警或节省了实测人工时间。AutoCut未告警和FrameQA无待核是不同指标。
+
+仅组合与排序既有证据，不改墨、框或原待核标记；没有批准、写库、矢量化或正式发布权限。优先级和合并器的算法是可独立测试的纯函数。已有完整原队列和FrameQA页面始终可访问。新版页面/输出也属于私有本机工作，不提交结果文件或真实证据。

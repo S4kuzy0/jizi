@@ -6,7 +6,7 @@ t=root/"toolkit";r=root/"runtime";node=shutil.which("node")
 if not node:raise SystemExit("Node.js 24+ expected")
 env=dict(os.environ,PYTHONDONTWRITEBYTECODE="1",PYTHONUTF8="1")
 commands=[
- (t,[sys.executable,"-m","unittest","-v","test_autocut","test_v04","test_gap_review","test_exchange","test_review_binding","test_portable_cli","test_png_jobs","test_night_tools"]),
+ (t,[sys.executable,"-m","unittest","-v","test_autocut","test_v04","test_gap_review","test_exchange","test_review_binding","test_portable_cli","test_png_jobs","test_night_tools","test_priority_review"]),
  (t,[sys.executable,"test_frameqa_core_synthetic.py"]),
  (t,[sys.executable,"test_frameqa_v13_seam_synthetic.py"]),
  (t,[node,"test-source-planner.cjs"]),
