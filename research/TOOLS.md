@@ -108,3 +108,16 @@ node research/toolkit/audit-catalogue.cjs --root FORMAL_ROOT --index SEALED_INDE
 ```
 
 The audit refuses output to either formal root and verifies text receipts; validation failure never writes to production or repairs glyphs. The generated HTML and JSON can contain private source addresses, so do not publish them.
+
+### Source identity and edition review (read-only)
+
+The historical coverage report field `physicalWorks` counts internal recorded work keys, NOT a deduplicated count of independent museum objects. The latter is unknown without object/part/edition/contributor evidence. Shared catalogue routes, source SHA, PDF containers, and albums are separate relation types: do not infer identical calligraphic work. A historical digital-source lock does not authenticate the historical writer. A missing field only denotes unproved provenance. Similar transcription and limited same-PDF-page, same-dimension bounding-box comparisons are manual cues, not merge/delete/approval decisions.
+
+```sh
+node --test research/toolkit/test-identity-core.cjs research/toolkit/test-identity-cli.cjs research/toolkit/test-coverage-terminology-view.cjs
+node research/toolkit/identity-audit.cjs --root FORMAL --index SEALED --commit HISTORICAL_COMMIT_JSON --out NEW_IDENTITY_REVIEW
+node research/toolkit/identity-audit.cjs --root FORMAL --index SEALED --commit HISTORICAL_COMMIT_JSON --verify EXISTING_IDENTITY_REVIEW
+node research/toolkit/coverage-terminology-view.cjs --coverage OLD_COVERAGE_REVIEW --identity NEW_IDENTITY_REVIEW --out NEW_DISPLAY
+```
+
+The versioned terminology-only view verifies and preserves earlier report bytes, without re-running the earlier source-position audit; it links to the independent identity report. Newly derived display names distinguish recorded keys/declared logical views from unknown unique museum objects. Current source-image bytes are not re-read or certified. The local reports contain private sources/coordinates; never publish them. No new source download, formal corpus mutation or automatic identity merger is performed.

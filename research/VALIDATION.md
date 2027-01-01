@@ -42,3 +42,7 @@ CI锁定Linux x64 CPython3.14.7的两个公开wheel与SHA256，并使用Node24.2
 ### Source-position audit
 
 12 fictional test cases exercise absent denominators, physical/logical partition, indexed repeat/placeholder handling, source/runtime count mismatch, duplicate row IDs, metadata/receipt/length mutation rejection, exact report verification, known same-length compressed-mutation uncertainty and refusal to write either formal root. No real source projection or report is committed. `run_checks.py` executes both Node test modules.
+
+### Source identity and terminology display
+
+14 fictional tests cover recognized/foreign catalogue route namespaces, shared hash and explicit disjoint paper region, independent work-key counts despite shared record, same text distinct record, contributor binding, unproved provenance, limited same-PDF coordinates, hashed input mutations and dual-root output refusal, and report-verified terminology-only display. Earlier source-position reports remain sealed; the display adapter does not reread their source pool. All tests are included in the existing research gate.
