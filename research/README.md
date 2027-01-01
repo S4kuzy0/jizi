@@ -21,3 +21,11 @@ python research/run_checks.py
 公开树中 UI/来源模块现置于 src/，与本机正式研究代际旧顶层布局有区别；本目录不覆盖现有任何模块，参见架构页中的已核路径与未重新验证的语义边界。
 
 新的同源旧验收证据复看与显式导出提速仍属于研究工具；详见工具页后两节。公开分支仅提代码和合成测试，未迁移/修改生产库。
+
+### Research review branch CI（不是正式发布门）
+
+仅在 `dot/jizi-research-review-20270102` 分支的 research/** 或审阅CI定义发生 push 时运行。GitHub runner 先读取Git tree元数据、校验路径类型/尺寸，再用固定官方action、精确稀疏路径和 blob:none 只检出允许的研究文本；验证实际工作区和每个blob与触发提交一致。正式字库、图版、媒体、私有证据、其他仓库文件不检出。权限只有 contents: read；不部署、不上传artifact、不发release/tag。
+
+GitHub Ubuntu 24.04 x64 CI使用已本机实测的CPython3.14.7与Node24.20.0，`requirements-ci-linux-x64-py314.txt` 固定 NumPy/Pillow 官方Linux x64 wheel SHA256。仅runner安装；原 `requirements.txt` 保留本地环境范围。此锁并非全平台或runner系统镜像锁；升级Python/平台/依赖须核验公开包来源与哈希、完整回归。动作全部按官方commit SHA固定。
+
+失败即CI不通过；即使通过，也只证明隔离合成的研究入口，不能代替真实全库/人工归属、版权审阅、正式发布授权。

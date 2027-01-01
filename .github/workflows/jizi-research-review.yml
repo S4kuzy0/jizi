@@ -1,0 +1,154 @@
+name: Jizi research review gate
+"on":
+  push:
+    branches:
+      - dot/jizi-research-review-20270102
+    paths:
+      - 'research/**'
+      - '.github/workflows/jizi-research-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: jizi-research-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-research-gate:
+    if: github.ref == 'refs/heads/dot/jizi-research-review-20270102'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - name: Require Git and verify source-only tree metadata before checkout
+        id: allowlist
+        shell: bash
+        env:
+          JIZI_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git --version
+          python3 - <<'PY'
+          import json,os,re,urllib.request
+          from pathlib import Path
+          WORKFLOW='.github/workflows/jizi-research-review.yml'
+          ROOT_FILES={'research/.gitignore','research/README.md','research/ARCHITECTURE.md','research/ROADMAP.md','research/TOOLS.md','research/VALIDATION.md','research/requirements.txt','research/requirements-ci-linux-x64-py314.txt','research/run_checks.py'}
+          FIXED_TOOL_FILES={'research/toolkit/config-v13-frozen.json','research/toolkit/vendor_open_guji/LICENSE','research/toolkit/vendor_open_guji/SOURCE.txt','research/toolkit/vendor_open_guji/profiles.py'}
+          def require(ok,message):
+              if not ok:
+                  raise ValueError(message)
+          def approved(path):
+              if path in ROOT_FILES|FIXED_TOOL_FILES|{WORKFLOW}:return True
+              return bool(re.fullmatch(r'research/toolkit/[A-Za-z0-9_-]+\.(?:py|js|cjs|html\.in)',path) or re.fullmatch(r'research/runtime/(?:tools/)?[A-Za-z0-9_-]+\.(?:js|cjs)',path))
+          def select_tree(tree):
+              require(not tree.get('truncated'),'recursive tree metadata truncated; refusing checkout')
+              selected={}
+              for e in tree['tree']:
+                  path=e['path']
+                  if not(path.startswith('research/') or path==WORKFLOW):continue
+                  if e['type']=='tree':continue
+                  require(e['type']=='blob' and e['mode']=='100644' and approved(path),'not a permitted text source: '+path)
+                  require(path not in selected and re.fullmatch(r'[0-9a-f]{40}',e['sha']) and type(e.get('size')) is int and 0<=e['size']<=262144,'invalid or oversized source blob: '+path)
+                  selected[path]={'sha':e['sha'],'size':e['size']}
+              require(WORKFLOW in selected and 'research/run_checks.py' in selected and 'research/requirements-ci-linux-x64-py314.txt' in selected,'required sources missing')
+              require(len(selected)<=256 and sum(e['size'] for e in selected.values())<=2097152,'research text scope too large; refusing checkout')
+              require([e['path'] for e in tree['tree'] if e['type']!='tree' and e['path'].startswith('.github/workflows/')]==[WORKFLOW],'unexpected sibling workflow; review before adding another workflow')
+              return selected
+          def main():
+              sha=os.environ['GITHUB_SHA']
+              require(re.fullmatch('[0-9a-f]{40}',sha) and os.environ['GITHUB_REF']=='refs/heads/dot/jizi-research-review-20270102','wrong commit/ref')
+              repo=os.environ['GITHUB_REPOSITORY']
+              require(repo.lower()=='c4me11i4/jizi','wrong repository')
+              api=os.environ['GITHUB_API_URL']+'/repos/'+repo
+              headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+os.environ['JIZI_READ_TOKEN'],'User-Agent':'jizi-research-review-source-gate'}
+              def get(rel):
+                  with urllib.request.urlopen(urllib.request.Request(api+rel,headers=headers),timeout=30) as response:
+                      return json.load(response)
+              commit=get('/git/commits/'+sha)
+              require(commit['sha']==sha,'commit response mismatch')
+              tree_sha=commit['tree']['sha']
+              metadata=get('/git/trees/'+tree_sha+'?recursive=1')
+              require(metadata['sha']==tree_sha,'tree response mismatch')
+              selected=select_tree(metadata)
+              manifest={'commit':sha,'tree':tree_sha,'files':selected}
+              path=Path(os.environ['RUNNER_TEMP'])/'jizi-research-source-manifest.json'
+              path.write_text(json.dumps(manifest,sort_keys=True),'utf8')
+              with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as f:
+                  f.write('paths<<JIZI_TEXT_PATHS\n'+'\n'.join('/'+k for k in sorted(selected))+'\nJIZI_TEXT_PATHS\n')
+              print('Approved source metadata:',len(selected),'files,',sum(x['size'] for x in selected.values()),'bytes; no source blobs retrieved by this step.')
+          if __name__=='__main__':main()
+          PY
+      - name: Sparse checkout the exact approved text sources (blob:none)
+        # checkout v7.0.1: sparse-checkout config causes blob:none fetch;
+        # set no overriding filter, no LFS, no submodules, no persisted credential.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          fetch-tags: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: ${{ steps.allowlist.outputs.paths }}
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Verify actual checked-out paths, blob identity and text only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,re,subprocess
+          from pathlib import Path
+          def verify_checkout(root,manifest):
+              expected=manifest['files'];actual=set()
+              for folder,dirs,files in os.walk(root,followlinks=False):
+                  parent=Path(folder)
+                  if parent==root:dirs[:]=[x for x in dirs if x!='.git']
+                  for name in dirs:
+                      if (parent/name).is_symlink():raise ValueError('linked directory in source checkout')
+                  for name in files:
+                      p=parent/name
+                      rel=p.relative_to(root).as_posix()
+                      if rel=='.git':continue
+                      if p.is_symlink() or rel not in expected:raise ValueError('unexpected checked-out path: '+rel)
+                      b=p.read_bytes();e=expected[rel]
+                      if len(b)!=e['size'] or hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()!=e['sha']:raise ValueError('checked-out source does not match reviewed commit: '+rel)
+                      if b'\0' in b:raise ValueError('non-text source: '+rel)
+                      text=b.decode('utf8')
+                      if re.search(r'(?i)([a-z]:[/\\](codexdata|users[/\\]rog)|seetacloud\.com' r'|lib' r'file_|sk-[A-Za-z0-9_-]{20,}' r'|data:' r'image/[^;]+;base64|-----BEGIN [A-Z ]*PRIVATE KEY-----)',text):raise ValueError('unexpected private path, token or image payload: '+rel)
+                      actual.add(rel)
+              if actual!=set(expected):raise ValueError('sparse source set mismatch')
+              print('All approved text blobs match:',len(actual))
+          def main():
+              m=json.loads((Path(os.environ['RUNNER_TEMP'])/'jizi-research-source-manifest.json').read_text('utf8'))
+              git_ref=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+              if git_ref!=m['commit'] or git_ref!=os.environ['GITHUB_SHA']:raise ValueError('checkout not pinned to triggering SHA')
+              verify_checkout(Path.cwd(),m)
+          if __name__=='__main__':main()
+          PY
+      - name: Setup Python 3.14.7
+        # Official setup-python v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14.7'
+          check-latest: false
+      - name: Setup Node 24.20.0
+        # Official setup-node v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.20.0'
+          check-latest: false
+          package-manager-cache: false
+      - name: Install official hashed Linux x64 wheels on runner only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir --force-reinstall --no-deps --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r research/requirements-ci-linux-x64-py314.txt
+          python -c "import sys,numpy,PIL; assert tuple(sys.version_info[:3])==(3,14,7) and numpy.__version__=='2.5.2' and PIL.__version__=='12.3.0'"
+          test "$(node --version)" = 'v24.20.0'
+      - name: Actual isolated synthetic research checks (no publish or artifacts)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -X utf8 research/run_checks.py

@@ -1,0 +1,4 @@
+# CI only: CPython 3.14.7 on Linux x86_64 (Ubuntu 24.04 runner).
+# Official public PyPI wheel SHA256, retrieved from version release metadata.
+numpy==2.5.2 --hash=sha256:318b9a4c845dbea06708a29c84ee429cc3065048db34cdb799047643492050ee
+Pillow==12.3.0 --hash=sha256:251bf95b67017e27b13d82f5b326234ca62d70f9cf4c2b9032de2358a3b12c7b
